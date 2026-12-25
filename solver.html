@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>求解演示 · 闭环光学台</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="top">
+    <div>
+      <p class="eyebrow">独立复刻 · 小球时空场景</p>
+      <h1>求解演示</h1>
+        <p class="sub">小球组件记录的是该球在 t=0 的位置和朝向。进靶后，这颗球复原到自己的初始状态。其余元件都是低电平激活、高电平失效；meta 打开反转后，默认失效，激活了才生效。开关和触发器可以接到任意多个元件上并提供电平。时间门只拨时间，空间门只换位置。</p>
+    </div>
+    <div class="top-actions">
+      <label class="toggle">
+        <input id="jinnToggle" type="checkbox" />
+        <span>允许时间精灵</span>
+      </label>
+      <a class="text-link" href="index.html">主页</a>
+      <a class="text-link" href="play.html">闯关</a>
+      <a class="text-link" href="editor.html">创意工坊</a>
+      <button id="resolveBtn" type="button">重新求解</button>
+    </div>
+  </header>
+
+  <nav class="scenes" id="sceneList"></nav>
+
+  <main class="layout">
+    <section class="panel table-panel">
+      <div class="panel-head">
+        <h2>光学台</h2>
+        <p id="boardBrief"></p>
+      </div>
+      <canvas id="tableCanvas" width="920" height="560"></canvas>
+      <div class="transport">
+        <button id="toStart" type="button">|<</button>
+        <button id="playBtn" type="button">播放</button>
+        <button id="followBtn" type="button">跟随播放</button>
+        <label>t = <strong id="timeLabel">0.00</strong></label>
+        <input id="timeSlider" type="range" min="0" max="1000" value="0" />
+      </div>
+        <p id="followStatus" class="follow-status">时钟播放沿全局时间前进。小球的位置和淡入淡出都跟随当前 t；t 倒带时，运动和淡入淡出也会倒带。跟随播放从 t=0 锁定时间线 0。进入时间门时先暂停正常播放，再按代码里的加速度和最大速度平滑拨 t，并拨到出门时刻再加 0.5 拍。临时小球只做穿门动画，按这段时长减速进门、加速出门；旅行较长时会停在传送门上。空间门只换位置。靶会把时间拨到 t=0.50，并让小球复原到自己的初始位置。</p>
+    </section>
+
+    <aside class="side">
+      <section class="panel">
+        <div class="panel-head">
+          <h2>历史</h2>
+          <p id="solveStatus">尚未求解</p>
+        </div>
+        <div id="historyList" class="histories"></div>
+        <div class="portal-controls" id="portalControls"></div>
+        <div class="panel-head" style="margin-top:14px">
+          <h2>闭环组</h2>
+          <p id="groupStatus">当前没有可划分的闭环组。</p>
+        </div>
+        <div id="groupList" class="timelines"></div>
+        <div class="panel-head" style="margin-top:14px">
+          <h2>对象时间线</h2>
+          <p id="aliveStatus">当前时刻没有存活对象。</p>
+        </div>
+        <div id="timelineList" class="timelines"></div>
+        <div class="panel-head" style="margin-top:14px">
+          <h2>电路电平</h2>
+          <p id="circuitStatus">当前没有控制器。</p>
+        </div>
+        <div id="circuitList" class="timelines"></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>时空升维</h2>
+          <p>横轴是桌面，纵轴是时间。时间门把同一格的两个时刻粘在一起。</p>
+        </div>
+        <canvas id="spaceCanvas" width="420" height="420"></canvas>
+      </section>
+
+      <section class="panel algo">
+        <div class="panel-head">
+          <h2>求解算法</h2>
+        </div>
+        <ol>
+          <li>把棋盘从 <code>(x, y)</code> 抬到 <code>(x, y, t)</code>。每一拍，小球的世界线向上走一格。</li>
+          <li>时间门是单格，只有相对的两个方向可进出。沿开放轴经过时，位置和方向不变，只把该对象的时间前拨或后拨。进门销毁旧对象，出门新建一条时间线。</li>
+          <li>空间传送门成对出现。进入一扇门会瞬间出现在另一扇，时间不变，仍是同一条时间线。</li>
+          <li>45 度反射面激活时折向另一轴，失效时小球直走穿过。墙始终挡路：小球碰到墙会直接消失。</li>
+          <li>小球不是可控制元件。摆放它就是记下这颗球在 t=0 的位置和朝向。游戏会记录每颗球的初始位置与朝向。其余元件都有激活/失效两态，并且低电平激活、高电平失效。若 meta 打开反转，默认状态改为失效，激活了才生效。开关被小球碰一次就反转输出；触发器被碰后给出 n 拍高电平，期间再碰会重新蓄满，而不会叠加。</li>
+          <li>电路电平和小球路径互相影响，因此和碰撞一起做不动点迭代。</li>
+          <li>每条时间线的正式生命仍是出生到结束。画面上，开始的小球会早 0.5 拍创建并在前后各 0.5 拍里淡入，结束的小球会晚 0.5 拍销毁并在前后各 0.5 拍里淡出。小球组件只锚定 t=0 的状态。t&lt;0 时，这颗球按朝向做逆运动，从后方走到锚点；走出棋盘，或退到传送门、靶、吸收器、墙，才会消失。</li>
+          <li>靶可以从任意方向进入。小球进入激活的靶后，时间回到 t=0，并回到这颗球自己的初始位置和朝向。代码层面同样是销毁旧对象、构建新对象。</li>
+          <li>小球的位置和淡入淡出都跟随当前 t。时钟向前时，出生附近淡入、结束附近淡出；t 倒带时，这两段动画也倒着播放。跟随播放从 t=0 锁定时间线 0。同一闭环组里的小球共用一种颜色，球上不再标字，时间线只按 0、1、2 编号。时间线 0 过时间门时，先暂停 t 的正常播放，再按代码常量里的加速度和最大速度改变 t 的变化速率，随后减回 0；当前加速度 32、最大速度 32。总变化量决定加速、匀速和减速各用多久，并拨到出门时刻再加 0.5 拍。进门的原小球仍按 t 倒带。同号临时小球只是穿门动画，不参与碰撞或其他逻辑；它按这段总时长减速走到传送门中心，旅行较长时停在门上，再加速离开。过空间门时仍跟随同一对象。入靶后跟随跳到 t=0.50，然后继续下一圈。播放会一直进行，直到手动暂停或重置。</li>
+          <li>在这张时空格子上铺世界线。两球靠近时产生斥力，沿小弧线交换或折转方向。逻辑上仍按同一拍相遇来决定离开方向。</li>
+          <li>斥力会改道，改道会改变进门事件，进门又会改写过去。因此对占位表做不动点迭代。</li>
+          <li>若迭代振荡，就是祖父悖论：每一种候选历史都否定自己。</li>
+          <li>再假设若干“从门里出来”的种子。若种子被后来的进门证明，它是返回的自己；若它只靠闭环自证，它就是时间精灵。</li>
+          <li>时间线按传送门的接续关系收成组。摆放的小球和它的接续时间线收成一组；时间精灵也是一颗有自己初始状态的小球，只是它的闭环不依赖摆放。一组里可以有 1 条到若干条时间线。</li>
+          <li>每个组件模板都有自己的 id 和默认 meta。可控制元件的 meta 可以打开反转。场景配置是独立 JSON 文件，写好名字等元数据，再列出实例的位置、朝向和 meta，就可以生成一张桌子。</li>
+        </ol>
+      </section>
+    </aside>
+  </main>
+
+  <footer>
+    玩法与物理图像来自 Chronoportals 所展示的自洽时间旅行、台球碰撞和 Lossev–Novikov 时间精灵。这里是按同一问题重写的教学复刻，不是原作程序或素材。
+  </footer>
+
+  <script src="physics.js"></script>
+  <script src="glyphs.js"></script>
+  <script src="components.js"></script>
+  <script src="solver.js"></script>
+  <script src="boards.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

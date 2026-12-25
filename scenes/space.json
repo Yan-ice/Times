@@ -1,0 +1,16 @@
+{
+  "id": "space",
+  "name": "空间传送",
+  "brief": "空间传送门成对出现。小球进入 A 后立刻出现在 B，时间不变，方向也不变，仍是同一条时间线，然后继续入靶。",
+  "w": 16,
+  "h": 10,
+  "tMin": -4,
+  "tMax": 20,
+  "maxTrips": 6,
+  "instances": [
+    { "id": "L", "type": "ball", "x": 1, "y": 4, "facing": "E" },
+    { "id": "A", "type": "space", "x": 5, "y": 4, "meta": { "pair": "B" } },
+    { "id": "B", "type": "space", "x": 5, "y": 7, "meta": { "pair": "A" } },
+    { "id": "G", "type": "target", "x": 13, "y": 7 }
+  ]
+}

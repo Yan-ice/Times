@@ -1,0 +1,63 @@
+#playCanvas { cursor: crosshair; }
+#playCanvas.dragging { cursor: grabbing; }
+.inventory-count { color: var(--muted); font-size: 12px; }
+body.mode-campaign #playView,
+body.mode-play #campaignView,
+.campaign-view[hidden],
+#playView[hidden] {
+  display: none !important;
+}
+body.mode-play #playView {
+  display: grid !important;
+}
+#inventory.palette {
+  display: grid;
+  grid-template-columns: repeat(3, 64px);
+  gap: 8px;
+  justify-content: start;
+  align-content: start;
+}
+#inventory .inv-tile {
+  width: 64px;
+  height: 64px;
+  min-width: 64px;
+  min-height: 64px;
+  max-width: 64px;
+  max-height: 64px;
+  padding: 0;
+  border-radius: 10px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+#inventory .inv-icon {
+  width: 56px;
+  height: 56px;
+  display: block;
+  pointer-events: none;
+  border-radius: 6px;
+}
+#inventory .inv-empty {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+#checkBtn, #nextBtn { margin-top: 12px; width: 100%; }
+#nextBtn { background: #314331; border-color: var(--gold); color: #fff; }
+#judgeStatus.status-ok { color: var(--ok); }
+#judgeStatus.status-bad { color: var(--danger); }
+
+.play-chrome { position: relative; z-index: 1; }
+.play-transport { grid-template-columns: auto auto auto 1fr; }
+.play-back { margin: 0; }
+
+.play-body .campaign-view { position: relative; z-index: 1; }
+.play-body .editor-layout { position: relative; z-index: 1; }
+
+body:has(#playView:not([hidden])) {
+  background: var(--bg);
+}
+body:has(#playView:not([hidden])) .hub-grid {
+  display: none;
+}

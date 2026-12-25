@@ -1,0 +1,19 @@
+{
+  "id": "paradox",
+  "name": "祖父悖论",
+  "brief": "若未来的自己回来撞开小球，小球就到不了时间门，也就不会有那个未来的自己。关闭时间精灵时，没有任何自洽历史。",
+  "w": 15,
+  "h": 11,
+  "tMin": -20,
+  "tMax": 24,
+  "maxTrips": 6,
+  "jinnDefault": false,
+  "instances": [
+    { "id": "L", "type": "ball", "x": 1, "y": 3, "facing": "E" },
+    { "id": "G", "type": "target", "x": 5, "y": 1 },
+    { "id": "T", "type": "time", "x": 10, "y": 3, "facing": "E", "meta": { "dt": -24 } },
+    { "id": "M1", "type": "mirror", "x": 12, "y": 3, "facing": "backslash" },
+    { "id": "M2", "type": "mirror", "x": 12, "y": 8, "facing": "slash" },
+    { "id": "M3", "type": "mirror", "x": 5, "y": 8, "facing": "backslash" }
+  ]
+}

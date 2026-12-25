@@ -1,0 +1,17 @@
+---
+description: Keep portable game logic separate from web rendering
+alwaysApply: true
+---
+
+# 逻辑与渲染分离
+
+网页继续开发。可迁移到 Cocos 的规则放在逻辑模块，画布和页面只负责显示与输入。
+
+逻辑模块：`physics.js`、`components.js`、`solver.js`、`boards.js` 的编译、`editor-core.js`、`play-core.js`。它们只处理场景数据、棋盘、电路、世界线和判定，返回普通对象。
+
+渲染与页面：`glyphs.js`、`app.js`、`editor.js`、`play.js`，以及 HTML/CSS。颜色、字形、拖拽、按钮和播放动画留在这里。
+
+- 逻辑模块不使用 `document`、`canvas`、`ctx` 或 CSS。
+- 新规则先写成纯函数或核心模块，再由页面读取结果来画。
+- 淡入、斥力弧线和穿门动画可以读取逻辑给出的位置与透明度，不把绘制写回求解器。
+- `fetch` 读场景文件可以留在加载入口；编译和求解不要依赖浏览器。

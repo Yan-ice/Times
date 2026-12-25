@@ -1,0 +1,16 @@
+{
+  "id": "switch",
+  "name": "开关",
+  "brief": "开关默认输出低电平。小球碰一次就反转高低。45 度反射面是低电平激活：开关被碰过后输出高电平，反射面失效，小球才能直走通过。",
+  "w": 16,
+  "h": 10,
+  "tMin": -4,
+  "tMax": 20,
+  "maxTrips": 6,
+  "instances": [
+    { "id": "L", "type": "ball", "x": 1, "y": 4, "facing": "E" },
+    { "id": "S", "type": "switch", "x": 4, "y": 4, "meta": { "targets": ["M"] } },
+    { "id": "M", "type": "mirror", "x": 8, "y": 4, "facing": "slash" },
+    { "id": "G", "type": "target", "x": 13, "y": 4 }
+  ]
+}

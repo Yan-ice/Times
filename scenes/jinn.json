@@ -1,0 +1,20 @@
+{
+  "id": "jinn",
+  "name": "时间精灵",
+  "brief": "同一张悖论棋盘。时间精灵也是一颗小球，锚定在 t=0 的位置和朝向。打开时间精灵后，它会反复碰撞、穿越时间门，把历史补成自洽。",
+  "w": 15,
+  "h": 11,
+  "tMin": -20,
+  "tMax": 24,
+  "maxTrips": 6,
+  "jinnDefault": true,
+  "instances": [
+    { "id": "L", "type": "ball", "x": 1, "y": 3, "facing": "E" },
+    { "id": "J", "type": "ball", "x": 5, "y": 7, "facing": "N", "meta": { "jinn": true } },
+    { "id": "G", "type": "target", "x": 5, "y": 1 },
+    { "id": "T", "type": "time", "x": 10, "y": 3, "facing": "E", "meta": { "dt": -24 } },
+    { "id": "M1", "type": "mirror", "x": 12, "y": 3, "facing": "backslash" },
+    { "id": "M2", "type": "mirror", "x": 12, "y": 8, "facing": "slash" },
+    { "id": "M3", "type": "mirror", "x": 5, "y": 8, "facing": "backslash" }
+  ]
+}

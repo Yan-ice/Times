@@ -1,0 +1,16 @@
+{
+  "id": "trigger",
+  "name": "触发器",
+  "brief": "触发器被碰后输出 n=6 拍高电平，然后自动回到低电平。高电平期间再碰会重新蓄满 6 拍。时间门接到触发器后，这段时间失效，小球会直接穿过而不拨时间。",
+  "w": 16,
+  "h": 10,
+  "tMin": -4,
+  "tMax": 24,
+  "maxTrips": 6,
+  "instances": [
+    { "id": "L", "type": "ball", "x": 1, "y": 4, "facing": "E" },
+    { "id": "P", "type": "trigger", "x": 4, "y": 4, "meta": { "n": 6, "targets": ["T"] } },
+    { "id": "T", "type": "time", "x": 7, "y": 4, "facing": "E", "meta": { "dt": 6 } },
+    { "id": "G", "type": "target", "x": 13, "y": 4 }
+  ]
+}

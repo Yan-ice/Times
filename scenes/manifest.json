@@ -1,0 +1,13 @@
+{
+  "scenes": [
+    "basics.json",
+    "space.json",
+    "switch.json",
+    "trigger.json",
+    "near.json",
+    "cause.json",
+    "paradox.json",
+    "jinn.json",
+    "twin.json"
+  ]
+}

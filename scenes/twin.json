@@ -1,0 +1,21 @@
+{
+  "id": "twin",
+  "name": "双线闭环",
+  "brief": "关闭时间精灵时没有自洽历史。打开后，一个闭环组用两条时间线互相接上：先过 A 门，再过 B 门，然后回到 A 门，并在途中撞开小球。",
+  "w": 15,
+  "h": 11,
+  "tMin": -28,
+  "tMax": 28,
+  "maxTrips": 8,
+  "jinnDefault": true,
+  "instances": [
+    { "id": "L", "type": "ball", "x": 1, "y": 3, "facing": "E" },
+    { "id": "J", "type": "ball", "x": 5, "y": 7, "facing": "N", "meta": { "jinn": true } },
+    { "id": "G", "type": "target", "x": 5, "y": 1 },
+    { "id": "A", "type": "time", "x": 10, "y": 3, "facing": "E", "meta": { "dt": -30 } },
+    { "id": "B", "type": "time", "x": 8, "y": 8, "facing": "E", "meta": { "dt": -6 } },
+    { "id": "M1", "type": "mirror", "x": 12, "y": 3, "facing": "backslash" },
+    { "id": "M2", "type": "mirror", "x": 12, "y": 8, "facing": "slash" },
+    { "id": "M3", "type": "mirror", "x": 5, "y": 8, "facing": "backslash" }
+  ]
+}

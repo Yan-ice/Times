@@ -1,0 +1,17 @@
+{
+  "id": "3-1-time",
+  "name": "穿过时间门",
+  "brief": "时间门只拨时间，不改位置和方向。向东穿过时，小球自己的时钟会前拨。把靶放到时间门后面的路上，入靶后它会回到 t=0 的起点。",
+  "w": 16,
+  "h": 10,
+  "tMin": -8,
+  "tMax": 28,
+  "maxTrips": 6,
+  "jinnDefault": false,
+  "removed": ["G"],
+  "instances": [
+    { "id": "L", "type": "ball", "x": 1, "y": 5, "facing": "E" },
+    { "id": "T", "type": "time", "x": 7, "y": 5, "facing": "E", "meta": { "dt": 6 } },
+    { "id": "G", "type": "target", "x": 13, "y": 5 }
+  ]
+}

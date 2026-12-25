@@ -1,0 +1,243 @@
+.hub-page {
+  min-height: 100vh;
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(1100px 520px at 12% -8%, rgba(226, 177, 90, 0.16), transparent 58%),
+    radial-gradient(900px 480px at 92% 108%, rgba(111, 211, 208, 0.1), transparent 52%),
+    var(--bg);
+}
+.hub-page.play-page {
+  overflow: auto;
+}
+
+.hub-grid {
+  position: fixed;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(44, 58, 44, 0.42) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(44, 58, 44, 0.42) 1px, transparent 1px);
+  background-size: 36px 36px;
+  mask-image: radial-gradient(ellipse at 50% 28%, black 18%, transparent 72%);
+  pointer-events: none;
+}
+
+.hub {
+  width: min(1080px, calc(100% - 40px));
+  margin: 0 auto;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 36px;
+  padding: 48px 0 40px;
+  position: relative;
+}
+
+.hub-hero h1 {
+  font-size: clamp(40px, 6vw, 64px);
+  letter-spacing: 0.04em;
+}
+
+.hub-lead {
+  margin: 12px 0 0;
+  max-width: 42ch;
+  color: var(--muted);
+  font-size: 17px;
+}
+
+.mode-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.mode-card {
+  display: grid;
+  gap: 10px;
+  text-decoration: none;
+  color: inherit;
+  background: linear-gradient(180deg, rgba(24, 32, 24, 0.96), rgba(16, 22, 16, 0.96));
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  padding: 28px 26px 24px;
+  min-height: 280px;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.18);
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.mode-card:hover,
+.mode-card:focus-visible {
+  transform: translateY(-4px);
+  border-color: var(--gold);
+  box-shadow: 0 22px 48px rgba(226, 177, 90, 0.12);
+}
+
+.mode-play { border-top: 3px solid var(--gold); }
+.mode-workshop { border-top: 3px solid var(--cyan); }
+
+.mode-kicker {
+  color: var(--gold);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  font-size: 11px;
+}
+
+.mode-workshop .mode-kicker { color: var(--cyan); }
+
+.mode-card h2 {
+  font-size: 32px;
+}
+
+.mode-card p {
+  margin: 0;
+  color: var(--muted);
+  max-width: 36ch;
+}
+
+.mode-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mode-tags li,
+.lesson-tag {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 4px 10px;
+  color: var(--ink);
+  font-size: 12px;
+  background: #101610;
+}
+
+.mode-go {
+  margin-top: auto;
+  color: var(--gold);
+  font-weight: 650;
+}
+
+.mode-workshop .mode-go { color: var(--cyan); }
+
+.hub-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.campaign-view {
+  width: min(1080px, calc(100% - 40px));
+  margin: 0 auto;
+  gap: 18px;
+  padding: 0 0 48px;
+}
+.campaign-view:not([hidden]) {
+  display: grid;
+}
+.campaign-view[hidden],
+.editor-layout[hidden] {
+  display: none !important;
+}
+
+.chapter-card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  padding: 22px 22px 18px;
+}
+
+.chapter-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 18px;
+  align-items: flex-start;
+  margin-bottom: 16px;
+}
+
+.chapter-index {
+  margin: 0;
+  color: var(--gold);
+  letter-spacing: 0.12em;
+  font-size: 12px;
+  text-transform: uppercase;
+}
+
+.chapter-head h2 {
+  font-size: 28px;
+}
+
+.chapter-head p {
+  margin: 6px 0 0;
+  color: var(--muted);
+  max-width: 62ch;
+}
+
+.chapter-progress {
+  color: var(--muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.level-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 10px;
+}
+
+.level-card {
+  display: grid;
+  gap: 6px;
+  text-align: left;
+  padding: 14px 14px 12px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: #101610;
+  min-height: 108px;
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.level-card .level-num {
+  color: var(--gold);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+}
+
+.level-card strong {
+  font-size: 16px;
+}
+
+.level-card .level-lesson {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.level-card.cleared {
+  border-color: var(--ok);
+}
+
+.level-card.cleared .level-num::after {
+  content: " · 已过关";
+  color: var(--ok);
+}
+
+.level-card.current {
+  border-color: var(--gold);
+  background: #314331;
+}
+
+@media (max-width: 800px) {
+  .mode-grid,
+  .chapter-head,
+  .hub-foot {
+    grid-template-columns: 1fr;
+    display: grid;
+  }
+  .mode-card { min-height: 0; }
+}

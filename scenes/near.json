@@ -1,0 +1,18 @@
+{
+  "id": "near",
+  "name": "擦肩而过",
+  "brief": "把时间门改成向东 Δt = −23。回来的副本与原小球只差一拍，没有相撞，因此存在一条普通历史。",
+  "w": 15,
+  "h": 11,
+  "tMin": -20,
+  "tMax": 24,
+  "maxTrips": 6,
+  "instances": [
+    { "id": "L", "type": "ball", "x": 1, "y": 3, "facing": "E" },
+    { "id": "G", "type": "target", "x": 5, "y": 1 },
+    { "id": "T", "type": "time", "x": 10, "y": 3, "facing": "E", "meta": { "dt": -23 } },
+    { "id": "M1", "type": "mirror", "x": 12, "y": 3, "facing": "backslash" },
+    { "id": "M2", "type": "mirror", "x": 12, "y": 8, "facing": "slash" },
+    { "id": "M3", "type": "mirror", "x": 5, "y": 8, "facing": "backslash" }
+  ]
+}

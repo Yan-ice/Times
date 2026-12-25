@@ -1,0 +1,20 @@
+{
+  "id": "cause",
+  "name": "第一因",
+  "brief": "一条历史里，小球直走入靶。另一条历史里，未来的自己从时间门回来，撞开过去的自己；被撞开的那一个随后进入时间门，成为刚才那个未来的自己。",
+  "w": 16,
+  "h": 11,
+  "tMin": -18,
+  "tMax": 30,
+  "maxTrips": 6,
+  "instances": [
+    { "id": "L", "type": "ball", "x": 1, "y": 4, "facing": "E" },
+    { "id": "G", "type": "target", "x": 13, "y": 4 },
+    { "id": "D", "type": "drain", "x": 13, "y": 6 },
+    { "id": "T", "type": "time", "x": 8, "y": 7, "facing": "S", "meta": { "dt": -24 } },
+    { "id": "M1", "type": "mirror", "x": 8, "y": 9, "facing": "backslash" },
+    { "id": "M2", "type": "mirror", "x": 14, "y": 9, "facing": "slash" },
+    { "id": "M3", "type": "mirror", "x": 14, "y": 3, "facing": "backslash" },
+    { "id": "M4", "type": "mirror", "x": 8, "y": 3, "facing": "slash" }
+  ]
+}
