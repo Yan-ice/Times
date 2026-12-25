@@ -2,17 +2,17 @@
   "id": "1-4-switch",
   "name": "碰一下开关",
   "brief": "开关被小球碰一次就反转输出。反射面默认激活，会把球折走。把开关放到反射面前面的路上，小球先碰开关，反射面失效，球才能直走进靶。",
-  "w": 16,
-  "h": 10,
+  "w": 7,
+  "h": 9,
   "tMin": -4,
-  "tMax": 24,
+  "tMax": 16,
   "maxTrips": 6,
   "jinnDefault": false,
   "removed": ["S"],
   "instances": [
-    { "id": "L", "type": "ball", "x": 1, "y": 5, "facing": "E" },
-    { "id": "S", "type": "switch", "x": 4, "y": 5, "meta": { "targets": ["M"] } },
-    { "id": "M", "type": "mirror", "x": 8, "y": 5, "facing": "slash" },
-    { "id": "G", "type": "target", "x": 13, "y": 5 }
+    { "id": "L", "type": "ball", "x": 2, "y": 4, "facing": "E" },
+    { "id": "S", "type": "switch", "x": 4, "y": 4, "meta": { "targets": ["M"] } },
+    { "id": "M", "type": "mirror", "x": 5, "y": 4, "facing": "slash" },
+    { "id": "G", "type": "target", "x": 6, "y": 4 }
   ]
 }

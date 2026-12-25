@@ -16,6 +16,12 @@
   const toStart = document.getElementById("toStart");
   const timeSlider = document.getElementById("timeSlider");
   const timeLabel = document.getElementById("timeLabel");
+  const assumeBallE = document.getElementById("assumeBallE");
+  const assumeBallS = document.getElementById("assumeBallS");
+  const assumeBallW = document.getElementById("assumeBallW");
+  const assumeBallN = document.getElementById("assumeBallN");
+  const assumeActiveBtn = document.getElementById("assumeActiveBtn");
+  const assumeList = document.getElementById("assumeList");
   const playStatus = document.getElementById("playStatus");
   const judgeStatus = document.getElementById("judgeStatus");
   const goalText = document.getElementById("goalText");
@@ -37,6 +43,11 @@
     drag: null,
     hover: null,
     judge: null,
+    preview: null,
+    assumptions: [],
+    assumeSerial: 1,
+    reviewing: false,
+    pendingJudge: null,
     time: 0,
     playing: false,
     lastTs: 0,
@@ -112,7 +123,72 @@
   }
 
   function currentHistory() {
-    return state.judge && state.judge.history;
+    if (state.reviewing && state.pendingJudge && state.pendingJudge.history) {
+      return state.pendingJudge.history;
+    }
+    return (state.preview && state.preview.history) || (state.judge && state.judge.history) || null;
+  }
+
+  function currentReports() {
+    if (state.reviewing && state.pendingJudge && state.pendingJudge.reports) return state.pendingJudge.reports;
+    if (state.judge && state.judge.reports) return state.judge.reports;
+    return (state.preview && state.preview.reports) || [];
+  }
+
+  function assumptionKey(item) {
+    return item.kind + ":" + item.t + ":" + item.x + ":" + item.y + ":" + (item.dir || "");
+  }
+
+  function idleStatus() {
+    return "预览只能拖到整数时刻。点检查会从 t=0 播完再判定；播放中再点一次即可取消。";
+  }
+
+  function snapTime() {
+    if (!state.level) return;
+    const t = Math.round(state.time);
+    state.time = Math.max(state.level.tMin, Math.min(t, state.level.tMax));
+  }
+
+  function configureSlider() {
+    if (!state.level || !timeSlider) return;
+    timeSlider.min = String(state.level.tMin);
+    timeSlider.max = String(state.level.tMax);
+    timeSlider.step = state.reviewing ? "any" : "1";
+    timeSlider.disabled = !!state.reviewing;
+  }
+
+  function setReviewLock(on) {
+    document.body.classList.toggle("is-reviewing", on);
+    const locked = [
+      selectBtn,
+      rotateBtn,
+      deleteBtn,
+      resetBtn,
+      playBtn,
+      toStart,
+      timeSlider,
+      assumeBallE,
+      assumeBallS,
+      assumeBallW,
+      assumeBallN,
+      assumeActiveBtn,
+      nextBtn,
+    ];
+    locked.forEach((el) => {
+      if (el) el.disabled = on;
+    });
+    if (inventory) {
+      inventory.querySelectorAll("button").forEach((btn) => {
+        btn.disabled = on;
+      });
+    }
+    if (assumeList) {
+      assumeList.querySelectorAll("button").forEach((btn) => {
+        btn.disabled = on;
+      });
+    }
+    checkBtn.textContent = on ? "取消检查" : "检查这一桌";
+    configureSlider();
   }
 
   function nextLevel() {
@@ -122,15 +198,15 @@
     return index >= 0 ? levels[index + 1] || null : null;
   }
 
-  function setJudge(result) {
+  function setJudge(result, cleared) {
     state.judge = result;
     judgeStatus.textContent = result ? result.message : "尚未检查。";
     judgeStatus.className = result ? (result.ok ? "status-ok" : "status-bad") : "";
-    playStatus.textContent = result && result.history
-      ? "可以播放当前历史，看主小球是否入靶。"
-      : "摆好元件后会自动检查。锁定组件不能改。";
+    playStatus.textContent = result && result.ok
+      ? "这一桌已经闭环。可以再拖时间轴回看。"
+      : idleStatus();
     const nxt = nextLevel();
-    if (result && result.ok) {
+    if (cleared && result && result.ok) {
       markCleared(state.level.id);
       nextBtn.hidden = !nxt;
       nextBtn.textContent = nxt
@@ -140,12 +216,83 @@
     } else {
       nextBtn.hidden = true;
     }
+    renderAssumptions();
   }
 
-  function checkLevel() {
+  function refreshPreview() {
     if (!state.level) return;
-    setJudge(Core.judge(state.level));
-    state.time = Math.max(state.level.tMin, Math.min(state.time, state.level.tMax));
+    state.preview = Core.preview(state.level, state.assumptions);
+    snapTime();
+    renderAssumptions();
+    draw();
+  }
+
+  function cancelReview(message) {
+    if (!state.reviewing && !state.pendingJudge) return;
+    state.reviewing = false;
+    state.pendingJudge = null;
+    state.playing = false;
+    setReviewLock(false);
+    snapTime();
+    if (message) {
+      judgeStatus.textContent = message;
+      judgeStatus.className = "";
+    }
+    playStatus.textContent = idleStatus();
+    refreshPreview();
+  }
+
+  function finishCheck() {
+    const judged = state.pendingJudge;
+    state.reviewing = false;
+    state.pendingJudge = null;
+    state.playing = false;
+    setReviewLock(false);
+    snapTime();
+    setJudge(judged, !!(judged && judged.ok));
+    if (judged && judged.history) {
+      state.preview = {
+        ok: true,
+        history: judged.history,
+        reports: judged.reports || [],
+      };
+    }
+    renderAssumptions();
+    draw();
+  }
+
+  function startCheck() {
+    if (!state.level) return;
+    if (state.reviewing) {
+      cancelReview("检查已取消，尚未判定。");
+      return;
+    }
+    if ((state.level.tray || []).length) {
+      setJudge(Core.judge(state.level, { assumptions: state.assumptions }), false);
+      refreshPreview();
+      return;
+    }
+    const judged = Core.judge(state.level, { assumptions: state.assumptions });
+    state.pendingJudge = judged;
+    state.reviewing = true;
+    if (judged.history) {
+      state.preview = {
+        ok: true,
+        history: judged.history,
+        reports: judged.reports || [],
+      };
+    } else {
+      state.preview = Core.preview(state.level, state.assumptions);
+    }
+    state.time = 0;
+    state.playing = true;
+    state.lastTs = 0;
+    nextBtn.hidden = true;
+    judgeStatus.textContent = "正在从 t=0 播放…";
+    judgeStatus.className = "";
+    playStatus.textContent = "正在检查。其它操作已锁定，再点一次「检查这一桌」可取消。";
+    renderAssumptions();
+    setReviewLock(true);
     draw();
   }
 
@@ -154,7 +301,8 @@
     state.source = null;
     state.level = null;
     state.playing = false;
-    document.body.classList.remove("is-playing", "mode-play");
+    state.reviewing = false;
+    document.body.classList.remove("is-playing", "mode-play", "is-reviewing");
     document.body.classList.add("mode-campaign");
     campaignView.hidden = false;
     playView.hidden = true;
@@ -209,14 +357,24 @@
     state.drag = null;
     state.time = 0;
     state.playing = false;
+    state.reviewing = false;
+    state.pendingJudge = null;
+    state.judge = null;
+    state.assumptions = [];
+    state.assumeSerial = 1;
     playBtn.textContent = "播放";
+    setReviewLock(false);
+    nextBtn.hidden = true;
+    judgeStatus.textContent = "尚未检查。";
+    judgeStatus.className = "";
     levelName.textContent = state.level.name;
     levelBrief.textContent = state.level.brief;
     goalText.textContent = (state.level.removed || []).length
-      ? "把摘下的控件放回后，所有小球都要时间闭环或落到靶上。"
-      : "这一关没有要放的控件。点检查：小球入靶就算过关。";
+      ? "把摘下的控件放回后，点检查：从 t=0 播完，所有小球都要时间闭环或落到靶上。"
+      : "这一关没有要放的控件。点检查会从 t=0 播放，入靶后通关。";
     renderInventory();
-    checkLevel();
+    refreshPreview();
+    playStatus.textContent = idleStatus();
   }
 
   function renderCampaign() {
@@ -309,10 +467,11 @@
       empty.className = "inv-empty";
       empty.textContent = (state.level.removed || []).length
         ? "摘下的控件都已放回。"
-        : "这一关没有要放的控件。点右侧检查即可通关。";
+        : "这一关没有要放的控件。点右侧检查，会从 t=0 播完再判定。";
       inventory.appendChild(empty);
     }
     selectBtn.classList.toggle("active", state.tool === "select");
+    syncAssumeButtons();
   }
 
   function ComponentsName(type) {
@@ -358,18 +517,26 @@
 
     const history = currentHistory();
     const tNow = Physics.circuitTick(state.time);
+    function assumptionAt(x, y, kind) {
+      return state.assumptions.find(
+        (item) => item.kind === kind && item.x === x && item.y === y && Number(item.t) === tNow
+      ) || null;
+    }
     state.level.instances.forEach((inst) => {
       if (!Physics.CONTROLLABLE[inst.type]) return;
       const inputs = (state.level.instances || [])
         .filter((other) => ((other.meta && other.meta.targets) || []).indexOf(inst.id) >= 0)
         .map((other) => other.id);
-      const active = Physics.deviceIsActive(
+      let active = Physics.deviceIsActive(
         { invert: !!(inst.meta && inst.meta.invert), inputs },
         (id) => {
           const row = history && history.circuit && history.circuit[id];
           return row && row[tNow] ? 1 : 0;
         }
       );
+      if (assumptionAt(inst.x, inst.y, "active")) {
+        active = Core.drivenActive({ invert: !!(inst.meta && inst.meta.invert) });
+      }
       if (active) return;
       const x = m.ox + inst.x * m.size;
       const y = m.oy + inst.y * m.size;
@@ -388,21 +555,68 @@
       });
     }
 
-    timeLabel.textContent = state.time.toFixed(2);
-    const span = Math.max(1, state.level.tMax - state.level.tMin);
-    timeSlider.value = String(Math.round(((state.time - state.level.tMin) / span) * 1000));
+    state.assumptions.forEach((item) => {
+      if (Physics.circuitTick(state.time) !== Number(item.t)) return;
+      const x = m.ox + item.x * m.size;
+      const y = m.oy + item.y * m.size;
+      ctx.save();
+      ctx.globalAlpha = 0.9;
+      ctx.strokeStyle = "#7ec8e3";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 3]);
+      ctx.strokeRect(x + 4, y + 4, m.size - 8, m.size - 8);
+      ctx.setLineDash([]);
+      if (item.kind === "ball") {
+        const vel = Physics.DIRS[item.dir] || Physics.DIRS.E;
+        ctx.beginPath();
+        ctx.fillStyle = "#7ec8e3";
+        ctx.arc(x + m.size * 0.5, y + m.size * 0.5, m.size * 0.16, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#d8f2ff";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(x + m.size * 0.5, y + m.size * 0.5);
+        ctx.lineTo(x + m.size * (0.5 + vel.dx * 0.32), y + m.size * (0.5 + vel.dy * 0.32));
+        ctx.stroke();
+      }
+      ctx.restore();
+    });
+
+    timeLabel.textContent = state.reviewing ? state.time.toFixed(2) : String(Math.round(state.time));
+    configureSlider();
+    timeSlider.value = String(state.reviewing ? state.time : Math.round(state.time));
   }
 
   function afterEdit() {
+    cancelReview();
+    state.judge = null;
+    judgeStatus.textContent = "尚未检查。";
+    judgeStatus.className = "";
+    nextBtn.hidden = true;
     renderInventory();
-    checkLevel();
+    refreshPreview();
+    playStatus.textContent = idleStatus();
   }
 
   canvas.addEventListener("pointerdown", (ev) => {
-    if (!state.level) return;
+    if (!state.level || state.reviewing) return;
     const cell = cellFromEvent(ev);
     if (!cell) return;
     canvas.setPointerCapture(ev.pointerId);
+    if (state.tool === "assume-active") {
+      addAssumption({ kind: "active", t: Math.round(state.time), x: cell.x, y: cell.y });
+      return;
+    }
+    if (state.tool.indexOf("assume-ball-") === 0) {
+      addAssumption({
+        kind: "ball",
+        t: Math.round(state.time),
+        x: cell.x,
+        y: cell.y,
+        dir: state.tool.slice("assume-ball-".length),
+      });
+      return;
+    }
     if (state.tool !== "select") {
       try {
         const inst = Core.placePiece(state.level, state.tool, cell.x, cell.y);
@@ -424,7 +638,7 @@
   });
 
   canvas.addEventListener("pointermove", (ev) => {
-    if (!state.level) return;
+    if (!state.level || state.reviewing) return;
     state.hover = cellFromEvent(ev);
     if (!state.drag || !state.hover) return;
     try {
@@ -444,10 +658,12 @@
   });
 
   selectBtn.addEventListener("click", () => {
+    if (state.reviewing) return;
     state.tool = "select";
     renderInventory();
   });
   rotateBtn.addEventListener("click", () => {
+    if (state.reviewing) return;
     if (!state.selectedId) return;
     try {
       Core.rotatePiece(state.level, state.selectedId);
@@ -457,6 +673,7 @@
     }
   });
   deleteBtn.addEventListener("click", () => {
+    if (state.reviewing) return;
     if (!state.selectedId) return;
     try {
       Core.removePiece(state.level, state.selectedId);
@@ -467,33 +684,101 @@
     }
   });
   resetBtn.addEventListener("click", () => {
+    if (state.reviewing) return;
     if (state.source) loadLevel(state.source);
   });
-  checkBtn.addEventListener("click", checkLevel);
+  checkBtn.addEventListener("click", startCheck);
   nextBtn.addEventListener("click", () => {
+    if (state.reviewing) return;
     const nxt = nextLevel();
     if (nxt) location.href = "play.html?level=" + encodeURIComponent(nxt.id);
   });
-  playBtn.addEventListener("click", () => {
-    if (!currentHistory()) return;
-    state.playing = !state.playing;
-    state.lastTs = 0;
-    playBtn.textContent = state.playing ? "暂停" : "播放";
-  });
   toStart.addEventListener("click", () => {
-    state.playing = false;
+    if (state.reviewing || !state.level) return;
     state.time = 0;
-    playBtn.textContent = "播放";
     draw();
   });
   timeSlider.addEventListener("input", () => {
-    if (!state.level) return;
-    const span = state.level.tMax - state.level.tMin;
-    state.time = state.level.tMin + (Number(timeSlider.value) / 1000) * span;
-    state.playing = false;
-    playBtn.textContent = "播放";
+    if (!state.level || state.reviewing) return;
+    state.time = Math.round(Number(timeSlider.value));
+    snapTime();
     draw();
   });
+
+  function addAssumption(item) {
+    const key = assumptionKey(item);
+    state.assumptions = state.assumptions.filter((other) => assumptionKey(other) !== key);
+    item.id = "A" + state.assumeSerial++;
+    state.assumptions.push(item);
+    state.assumptions.sort((a, b) => a.t - b.t || a.y - b.y || a.x - b.x);
+    cancelReview();
+    state.judge = null;
+    judgeStatus.textContent = "尚未检查。";
+    judgeStatus.className = "";
+    nextBtn.hidden = true;
+    refreshPreview();
+    playStatus.textContent = idleStatus();
+  }
+
+  function removeAssumption(id) {
+    state.assumptions = state.assumptions.filter((item) => item.id !== id);
+    cancelReview();
+    state.judge = null;
+    judgeStatus.textContent = "尚未检查。";
+    judgeStatus.className = "";
+    nextBtn.hidden = true;
+    refreshPreview();
+    playStatus.textContent = idleStatus();
+  }
+
+  function renderAssumptions() {
+    if (!assumeList) return;
+    assumeList.innerHTML = "";
+    if (!state.assumptions.length) {
+      const empty = document.createElement("li");
+      empty.className = "assume-empty";
+      empty.textContent = "还没有假定。";
+      assumeList.appendChild(empty);
+      return;
+    }
+    const reports = currentReports();
+    state.assumptions.forEach((item) => {
+      const report = reports.find((row) => row.id === item.id) || null;
+      const li = document.createElement("li");
+      const copy = document.createElement("div");
+      copy.className = "assume-copy " + (report ? (report.ok ? "assume-ok" : "assume-bad") : "assume-wait");
+      copy.textContent = Core.assumptionText(item) + (report ? " · " + (report.ok ? "已满足" : "未满足") : "");
+      const del = document.createElement("button");
+      del.type = "button";
+      del.textContent = "删";
+      del.disabled = !!state.reviewing;
+      del.addEventListener("click", () => removeAssumption(item.id));
+      li.appendChild(copy);
+      li.appendChild(del);
+      assumeList.appendChild(li);
+    });
+  }
+
+  function syncAssumeButtons() {
+    if (assumeBallE) assumeBallE.classList.toggle("active", state.tool === "assume-ball-E");
+    if (assumeBallS) assumeBallS.classList.toggle("active", state.tool === "assume-ball-S");
+    if (assumeBallW) assumeBallW.classList.toggle("active", state.tool === "assume-ball-W");
+    if (assumeBallN) assumeBallN.classList.toggle("active", state.tool === "assume-ball-N");
+    if (assumeActiveBtn) assumeActiveBtn.classList.toggle("active", state.tool === "assume-active");
+  }
+
+  function setAssumeTool(tool) {
+    if (state.reviewing) return;
+    state.tool = state.tool === tool ? "select" : tool;
+    state.selectedId = null;
+    renderInventory();
+  }
+
+  if (assumeBallE) assumeBallE.addEventListener("click", () => setAssumeTool("assume-ball-E"));
+  if (assumeBallS) assumeBallS.addEventListener("click", () => setAssumeTool("assume-ball-S"));
+  if (assumeBallW) assumeBallW.addEventListener("click", () => setAssumeTool("assume-ball-W"));
+  if (assumeBallN) assumeBallN.addEventListener("click", () => setAssumeTool("assume-ball-N"));
+  if (assumeActiveBtn) assumeActiveBtn.addEventListener("click", () => setAssumeTool("assume-active"));
 
   function tick(ts) {
     if (state.playing && state.level) {
@@ -501,7 +786,14 @@
       const dt = (ts - state.lastTs) / 1000;
       state.lastTs = ts;
       state.time += dt * PLAY_SPEED;
-      if (state.time > state.level.tMax) state.time = state.level.tMin;
+      if (state.reviewing) {
+        if (state.time >= state.level.tMax) {
+          state.time = state.level.tMax;
+          finishCheck();
+        }
+      } else {
+        state.playing = false;
+      }
       draw();
     } else {
       state.lastTs = 0;

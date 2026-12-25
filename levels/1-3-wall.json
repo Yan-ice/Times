@@ -2,17 +2,17 @@
   "id": "1-3-wall",
   "name": "两折入靶",
   "brief": "门是一条竖线或横线。正对穿过时，到了那一格才检查：关上则反射，打开则通过。顺着门过来会提前被挡住。靶的东侧有一扇门，不能从那边进。把两面反射面放回去，让小球绕到另一侧入靶。",
-  "w": 16,
-  "h": 10,
+  "w": 7,
+  "h": 9,
   "tMin": -4,
-  "tMax": 28,
+  "tMax": 16,
   "maxTrips": 6,
   "jinnDefault": false,
   "removed": ["M", "M2"],
   "instances": [
-    { "id": "L", "type": "ball", "x": 1, "y": 2, "facing": "E" },
-    { "id": "M", "type": "mirror", "x": 2, "y": 2, "facing": "backslash" },
-    { "id": "M2", "type": "mirror", "x": 2, "y": 7, "facing": "backslash" },
+    { "id": "L", "type": "ball", "x": 2, "y": 4, "facing": "E" },
+    { "id": "M", "type": "mirror", "x": 3, "y": 4, "facing": "backslash" },
+    { "id": "M2", "type": "mirror", "x": 3, "y": 7, "facing": "backslash" },
     { "id": "G", "type": "target", "x": 4, "y": 7 },
     { "id": "A", "type": "wall", "x": 5, "y": 7, "facing": "E" }
   ]

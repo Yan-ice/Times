@@ -112,62 +112,195 @@
     return scene;
   }
 
-  function judge(level, options) {
-    if ((level.tray || []).length) {
+  const DIR_NAME = { E: "东", S: "南", W: "西", N: "北" };
+
+  function compilePlayBoard(level) {
+    const scene = boardScene(level);
+    try {
+      return { ok: true, scene, board: root.Boards.compileScene(scene, { loose: true }) };
+    } catch (err) {
+      return { ok: false, scene, board: null, error: String(err && err.message ? err.message : err) };
+    }
+  }
+
+  function circuitLevel(history, id, t) {
+    const tick = root.Physics.circuitTick(t);
+    const row = history && history.circuit && history.circuit[id];
+    if (!row || row[tick] == null) return 0;
+    return row[tick];
+  }
+
+  function poseOccupied(history, t, x, y, dir) {
+    return !!(history && (history.worldlines || []).some((line) => {
+      if (line.kind === "hyp") return false;
+      return (line.points || []).some((p) => p.t === t && p.x === x && p.y === y && (!dir || p.dir === dir));
+    }));
+  }
+
+  function deviceActiveInHistory(board, history, x, y, t) {
+    if (!board || !history) return false;
+    const dev = root.Physics.deviceAt(board, x, y);
+    if (!dev || !root.Physics.CONTROLLABLE[dev.type]) return false;
+    return root.Physics.deviceIsActive(dev, (src) => circuitLevel(history, src, t));
+  }
+
+  function drivenActive(dev) {
+    if (!dev) return false;
+    return root.Physics.deviceIsActive({ invert: !!dev.invert, inputs: ["_assume"] }, () => 1);
+  }
+
+  function assumptionText(item) {
+    const where = "t=" + item.t + " · (" + item.x + "," + item.y + ")";
+    if (item.kind === "ball") return where + " · 小球向" + (DIR_NAME[item.dir] || item.dir);
+    return where + " · 方块被驱动";
+  }
+
+  function assessAssumptions(history, board, assumptions) {
+    return (assumptions || []).map((item) => {
+      const report = clone(item);
+      report.text = assumptionText(item);
+      if (!history) {
+        report.ok = false;
+        report.detail = "还没有可对照的历史。";
+        return report;
+      }
+      if (item.kind === "ball") {
+        report.ok = poseOccupied(history, Number(item.t), Number(item.x), Number(item.y), item.dir);
+        report.detail = report.ok ? "这一格确实遇到了这个方向的小球。" : "这条历史里没有这个小球。";
+        return report;
+      }
+      const inst = (board && root.Physics.deviceAt(board, Number(item.x), Number(item.y))) || null;
+      if (!inst || !root.Physics.CONTROLLABLE[inst.type]) {
+        report.ok = false;
+        report.detail = "这一格没有能激活的方块。";
+        return report;
+      }
+      const wanted = drivenActive(inst);
+      report.ok = deviceActiveInHistory(board, history, Number(item.x), Number(item.y), Number(item.t)) === wanted;
+      report.detail = report.ok
+        ? "这一格在该时刻确实处于被驱动后的状态。"
+        : "这一格在该时刻还没有被驱动。";
+      return report;
+    });
+  }
+
+  function preview(level, assumptions) {
+    const list = assumptions || [];
+    const compiled = compilePlayBoard(level);
+    if (!compiled.ok) {
       return {
+        ok: false,
+        history: null,
+        reports: assessAssumptions(null, null, list),
+        error: compiled.error,
+      };
+    }
+    const result = root.Solver.realizeAssumed(compiled.board, list);
+    const history = result && result.worldlines ? result : null;
+    return {
+      ok: !!(history && history.worldlines && history.worldlines.length),
+      history,
+      reports: assessAssumptions(history, compiled.board, list),
+      result,
+      error: history ? "" : (result && result.reason) || "无法预览",
+    };
+  }
+
+  function withReports(verdict, board, assumptions) {
+    verdict.reports = assessAssumptions(verdict.history, board, assumptions || []);
+    if (verdict.ok && verdict.reports.some((item) => !item.ok)) {
+      verdict.ok = false;
+      verdict.reason = "assumption";
+      verdict.message = "有假定未被这条历史满足。";
+    }
+    return verdict;
+  }
+
+  function judge(level, options) {
+    const assumptions = (options && options.assumptions) || [];
+    if ((level.tray || []).length) {
+      return withReports({
         ok: false,
         reason: "inventory",
         message: "还有摘下的控件没有放回。",
         result: null,
         history: null,
-      };
+      }, null, assumptions);
     }
     const scene = boardScene(level);
     const compiled = Core.compileCheck(scene);
     if (!compiled.ok) {
-      return { ok: false, reason: "invalid", message: compiled.error, result: null, history: null };
+      return withReports({
+        ok: false,
+        reason: "invalid",
+        message: compiled.error,
+        result: null,
+        history: null,
+      }, null, assumptions);
     }
     let board;
     try {
       board = root.Boards.compileScene(scene, { loose: true });
     } catch (err) {
-      return { ok: false, reason: "invalid", message: String(err.message || err), result: null, history: null };
+      return withReports({
+        ok: false,
+        reason: "invalid",
+        message: String(err.message || err),
+        result: null,
+        history: null,
+      }, null, assumptions);
     }
-    const check = Core.validate(scene, options);
-    if (!check.ok) {
-      if (hitWall(board)) {
-        return {
+    board.allowJinn = !!level.allowJinn;
+    const check = root.Solver.solveAssumed(board, assumptions, { allowJinn: !!level.allowJinn });
+    const history = check && check.worldlines ? check : null;
+    if (!check || !check.ok) {
+      if (hitWall(board) || historyHitWall(history)) {
+        return withReports({
           ok: false,
           reason: "wall",
           message: "有小球从侧面撞上了门，小球消失，闯关失败。",
-          result: check.result || null,
-          history: check.history || null,
+          result: check || null,
+          history,
+        }, board, assumptions);
+      }
+      const unmet = assessAssumptions(history, board, assumptions);
+      if (unmet.some((item) => !item.ok)) {
+        return {
+          ok: false,
+          reason: "assumption",
+          message: "有假定未被这条历史满足。",
+          result: check || null,
+          history,
+          reports: unmet,
         };
       }
-      return {
+      return withReports({
         ok: false,
-        reason: check.result && check.result.searchedParadox ? "paradox" : "no-history",
-        message: check.error,
-        result: check.result || null,
-        history: check.history || null,
-      };
+        reason: check && check.reason === "unjustified-exit" ? "assumption" : "no-history",
+        message:
+          check && check.reason === "unjustified-exit"
+            ? "有假定小球没有在路径里被闭环满足。"
+            : "自检未通过：所有小球都要时间闭环或落到靶上。",
+        result: check || null,
+        history,
+      }, board, assumptions);
     }
-    if (historyHitWall(check.history)) {
-      return {
+    if (historyHitWall(history)) {
+      return withReports({
         ok: false,
         reason: "wall",
         message: "有小球从侧面撞上了门，小球消失，闯关失败。",
-        result: check.result,
-        history: check.history,
-      };
+        result: check,
+        history,
+      }, board, assumptions);
     }
-    return {
+    return withReports({
       ok: true,
       reason: "clear",
       message: "过关：所有小球都已时间闭环或落到靶上。",
-      result: check.result,
-      history: check.history,
-    };
+      result: check,
+      history,
+    }, board, assumptions);
   }
 
   function isLevelScene(scene) {
@@ -284,6 +417,10 @@
     rotatePiece,
     removePiece,
     judge,
+    preview,
+    assessAssumptions,
+    assumptionText,
+    drivenActive,
     loadLevels,
     loadLevelsFromDisk,
     loadCampaign,

@@ -2,17 +2,17 @@
   "id": "2-3-space",
   "name": "空间传送",
   "brief": "空间门成对出现。小球进入一扇门会立刻出现在另一扇，时间和方向都不变。把靶放到出门之后的路上。",
-  "w": 16,
-  "h": 10,
+  "w": 7,
+  "h": 9,
   "tMin": -4,
-  "tMax": 24,
+  "tMax": 16,
   "maxTrips": 6,
   "jinnDefault": false,
   "removed": ["G"],
   "instances": [
-    { "id": "L", "type": "ball", "x": 1, "y": 3, "facing": "E" },
-    { "id": "A", "type": "space", "x": 2, "y": 3, "meta": { "pair": "B" } },
-    { "id": "B", "type": "space", "x": 2, "y": 7, "meta": { "pair": "A" } },
-    { "id": "G", "type": "target", "x": 12, "y": 7 }
+    { "id": "L", "type": "ball", "x": 2, "y": 4, "facing": "E" },
+    { "id": "A", "type": "space", "x": 3, "y": 4, "meta": { "pair": "B" } },
+    { "id": "B", "type": "space", "x": 3, "y": 7, "meta": { "pair": "A" } },
+    { "id": "G", "type": "target", "x": 6, "y": 7 }
   ]
 }

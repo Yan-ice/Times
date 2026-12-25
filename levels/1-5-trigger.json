@@ -2,16 +2,16 @@
   "id": "1-5-trigger",
   "name": "点亮靶子",
   "brief": "这面靶打开了反转，默认失效。触发器被碰后会输出一段时间高电平。把触发器放到小球路上，高电平会把靶打开，小球才能入靶。",
-  "w": 16,
-  "h": 10,
+  "w": 7,
+  "h": 9,
   "tMin": -4,
-  "tMax": 24,
+  "tMax": 16,
   "maxTrips": 6,
   "jinnDefault": false,
   "removed": ["P"],
   "instances": [
-    { "id": "L", "type": "ball", "x": 1, "y": 5, "facing": "E" },
-    { "id": "P", "type": "trigger", "x": 4, "y": 5, "meta": { "n": 16, "targets": ["G"] } },
-    { "id": "G", "type": "target", "x": 13, "y": 5, "meta": { "invert": true } }
+    { "id": "L", "type": "ball", "x": 2, "y": 4, "facing": "E" },
+    { "id": "P", "type": "trigger", "x": 4, "y": 4, "meta": { "n": 8, "targets": ["G"] } },
+    { "id": "G", "type": "target", "x": 6, "y": 4, "meta": { "invert": true } }
   ]
 }

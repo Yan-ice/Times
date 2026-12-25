@@ -82,18 +82,20 @@
     }
   }
 
-  function defaultCircuit(board) {
+  function defaultCircuit(board, forces) {
     const levels = {};
     (board.controllers || []).forEach((c) => {
       levels[c.id] = {};
       for (let t = board.tMin - 4; t <= board.tMax + 4; t++) levels[c.id][t] = c.initial || 0;
     });
-    return wrapCircuit(levels);
+    return wrapCircuit(levels, forces);
   }
 
-  function wrapCircuit(levels) {
+  function wrapCircuit(levels, forces) {
+    const forced = (forces || []).slice();
     return {
       levels,
+      forces: forced,
       level(id, t) {
         const tick = P.circuitTick(t);
         if (!this.levels[id] || this.levels[id][tick] == null) return 0;
@@ -104,7 +106,12 @@
         return P.deviceIsActive(dev, (src) => this.level(src, t));
       },
       activeAt(board, x, y, t) {
+        const tick = P.circuitTick(t);
         const dev = P.deviceAt(board, x, y);
+        const forcedHere = forced.some((item) => item.x === x && item.y === y && Number(item.t) === tick);
+        if (forcedHere && dev) {
+          return P.deviceIsActive({ invert: !!dev.invert, inputs: ["_assume"] }, () => 1);
+        }
         if (!dev) return true;
         return this.active(board, dev.id, t);
       },
@@ -129,7 +136,7 @@
     return hits;
   }
 
-  function buildCircuit(board, finished) {
+  function buildCircuit(board, finished, forces) {
     const hits = collectHits(board, finished);
     const levels = {};
     const held = {};
@@ -175,7 +182,7 @@
         levels[c.id][t] = held[c.id];
       });
     }
-    return wrapCircuit(levels);
+    return wrapCircuit(levels, forces);
   }
 
   function createBall(spec) {
@@ -438,6 +445,23 @@
     return occ;
   }
 
+  function applyExtraOccupants(occ, extras) {
+    (extras || []).forEach((item, i) => {
+      const k = P.key(item.t, item.x, item.y);
+      if (!occ.has(k)) occ.set(k, []);
+      occ.get(k).push({
+        id: item.id || "assume" + i,
+        dir: item.dir,
+        idx: -1,
+        t: item.t,
+        x: item.x,
+        y: item.y,
+        assumed: true,
+      });
+    });
+    return occ;
+  }
+
   function meetingsFromOcc(occ) {
     const table = new Map();
     let overflow = false;
@@ -531,19 +555,27 @@
     });
   }
 
-  function realize(board, hypSeeds) {
+  function realize(board, hypSeeds, opts) {
     P.indexBoard(board);
+    hypSeeds = hypSeeds || [];
+    opts = opts || {};
+    const extraOccupants = opts.extraOccupants || [];
+    const forceActive = opts.forceActive || [];
     const placed = findBalls(board).filter((ball) => board.allowJinn || !ball.jinn);
     if (!placed.length) return { ok: false, reason: "no-ball" };
 
     const hypByExit = new Map();
-    hypSeeds.forEach((s, i) => hypByExit.set(exitKey(s.portalId, s.t, s.dir), i));
+    const assumeByPose = new Map();
+    hypSeeds.forEach((s, i) => {
+      hypByExit.set(exitKey(s.portalId, s.t, s.dir), i);
+      assumeByPose.set([s.t, s.x, s.y, s.dir].join(","), i);
+    });
     const origins = {};
     placed.forEach((ball) => {
       origins[ball.id] = { id: ball.id, x: ball.x, y: ball.y, dir: ball.face };
     });
 
-    let circuit = defaultCircuit(board);
+    let circuit = defaultCircuit(board, forceActive);
     const seeds = placed
       .map((ball) =>
         createBall({
@@ -625,10 +657,20 @@
           continue;
         }
 
-        const tag = exitKey(ball.spawn.exit.portalId, ball.spawn.exit.t, ball.spawn.exit.dir);
-        if (hypByExit.has(tag)) {
+        const exit = ball.spawn.exit;
+        const tag = exitKey(exit.portalId, exit.t, exit.dir);
+        const poseTag = [exit.t, exit.x, exit.y, exit.dir].join(",");
+        const seedIndex = hypByExit.has(tag) ? hypByExit.get(tag) : assumeByPose.get(poseTag);
+        if (seedIndex != null) {
+          const seed = hypSeeds[seedIndex];
           ball.end = "linked";
-          ball.link = { portalId: ball.spawn.exit.portalId, t: ball.spawn.exit.t, dir: ball.spawn.exit.dir };
+          ball.link = {
+            portalId: seed.portalId,
+            t: seed.t,
+            dir: seed.dir,
+            x: seed.x,
+            y: seed.y,
+          };
           continue;
         }
         if (spawned.has(tag)) continue;
@@ -637,11 +679,12 @@
       }
 
       const occ = occupy(finished);
+      applyExtraOccupants(occ, extraOccupants);
       const meet = meetingsFromOcc(occ);
       if (meet.overflow) {
-        return { ok: false, reason: "overflow", paradox: true, world: { finished, occ, circuit } };
+        return failWorld(board, finished, hypSeeds, meet.table, circuit, "overflow", true);
       }
-      const nextCircuit = buildCircuit(board, finished);
+      const nextCircuit = buildCircuit(board, finished, forceActive);
       const originsChanged = refreshOrigins(finished, hypSeeds, origins);
       if (!originsChanged && sameTable(collisionTable, meet.table) && circuit.sig() === nextCircuit.sig()) {
         stable = true;
@@ -654,50 +697,37 @@
     }
 
     if (!stable) {
-      return {
-        ok: false,
-        reason: "oscillation",
-        paradox: true,
-        world: { finished, occ: occupy(finished), circuit },
-      };
+      return failWorld(board, finished, hypSeeds, collisionTable, circuit, "oscillation", true);
     }
 
     return validate(board, finished, hypSeeds, collisionTable, circuit);
   }
 
-  function validate(board, finished, hypSeeds, collisionTable, circuit) {
-    for (const ball of finished) {
-      if (ball.end === "trip-limit" || ball.end === "loop-limit" || ball.end === "horizon") {
-        return { ok: false, reason: ball.end, world: { finished } };
-      }
-    }
-
+  function packHistory(board, finished, hypSeeds, collisionTable, circuit) {
+    hypSeeds = hypSeeds || [];
+    collisionTable = collisionTable || new Map();
     const justified = [];
-    let jinnCount = 0;
     for (let i = 0; i < hypSeeds.length; i++) {
       const seed = hypSeeds[i];
       const body = finished.find((w) => w.id === "hyp" + i);
-      if (!body) return { ok: false, reason: "missing-hyp", world: { finished } };
-
       const linker = finished.find(
         (w) => w.link && w.link.portalId === seed.portalId && w.link.t === seed.t && w.link.dir === seed.dir
       );
-      if (linker) {
+      if (body && linker) {
         const role = linker.id === "hyp" + i ? "jinn" : "return";
         justified.push({ role, linker: linker.id });
-        if (role === "jinn") jinnCount++;
-        continue;
+      } else {
+        justified.push(null);
       }
-      return { ok: false, reason: "unjustified-exit", world: { finished } };
     }
 
     const worldlines = finished.map((ball) => {
       let kind = ball.kind;
       if (ball.kind === "hyp") {
         const j = justified[Number(String(ball.id).replace("hyp", ""))];
-        kind = j && j.role === "jinn" ? "jinn" : "return";
+        kind = j ? (j.role === "jinn" ? "jinn" : "return") : "hyp";
       }
-      const points = ball.path.filter((q) => !q.jump).map((q) => ({ t: q.t, x: q.x, y: q.y, dir: q.dir }));
+      const points = (ball.path || []).filter((q) => !q.jump).map((q) => ({ t: q.t, x: q.x, y: q.y, dir: q.dir }));
       return {
         id: ball.id,
         kind,
@@ -711,7 +741,7 @@
         lifeStart: points.length ? points[0].t : ball.t,
         lifeEnd: points.length ? points[points.length - 1].t : ball.t,
         points,
-        jumps: ball.path.filter((q) => q.jump),
+        jumps: (ball.path || []).filter((q) => q.jump),
         successor: null,
       };
     });
@@ -738,42 +768,69 @@
     });
 
     const groups = buildGroups(worldlines);
-    worldlines.forEach((line) => prependReverseTrail(board, line, circuit));
-    const jinnGroups = groups.filter((g) => g.kind === "jinn");
-    jinnCount = jinnGroups.length;
-
-    if (finished.some((ball) => ball.end === "unlinked-launch")) {
-      return { ok: false, reason: "unlinked-launch", world: { finished } };
-    }
-
-    const placed = findBalls(board).filter((ball) => board.allowJinn || !ball.jinn);
-    for (const ball of placed) {
-      const group = groups.find((item) => item.timelineIds.some((id) => {
-        const line = worldlines.find((w) => w.id === id);
-        return line && line.originId === ball.id;
-      }));
-      if (!group || !group.closed) {
-        return { ok: false, reason: "ball-missed", world: { finished } };
-      }
-    }
-
+    if (circuit) worldlines.forEach((line) => prependReverseTrail(board, line, circuit));
     const scored = worldlines.filter(
       (w) => w.kind !== "jinn" && w.end === "linked" && w.jumps.some((jump) => jump.to && jump.to.restore)
     );
     const hit = scored[0] ? scored[0].points[scored[0].points.length - 1] : null;
     return {
-      ok: true,
-      reason: "consistent",
-      jinnCount,
+      jinnCount: (groups || []).filter((g) => g.kind === "jinn").length,
       collisions: collisionTable.size,
       targetT: hit ? hit.t : null,
       balls: finished.map((b) => ({ id: b.id, born: b.born, end: b.end, identity: b.identity })),
       worldlines,
       groups,
       justified,
-      circuit: circuit.levels,
+      circuit: circuit && circuit.levels ? circuit.levels : {},
       world: { finished, circuit },
     };
+  }
+
+  function failWorld(board, finished, hypSeeds, collisionTable, circuit, reason, paradox) {
+    const packed = packHistory(board, finished, hypSeeds, collisionTable, circuit);
+    packed.ok = false;
+    packed.reason = reason;
+    packed.paradox = !!paradox;
+    return packed;
+  }
+
+  function validate(board, finished, hypSeeds, collisionTable, circuit) {
+    const packed = packHistory(board, finished, hypSeeds, collisionTable, circuit);
+
+    for (const ball of finished) {
+      if (ball.end === "trip-limit" || ball.end === "loop-limit" || ball.end === "horizon") {
+        return failWorld(board, finished, hypSeeds, collisionTable, circuit, ball.end, false);
+      }
+    }
+
+    for (let i = 0; i < hypSeeds.length; i++) {
+      const seed = hypSeeds[i];
+      const body = finished.find((w) => w.id === "hyp" + i);
+      if (!body) return failWorld(board, finished, hypSeeds, collisionTable, circuit, "missing-hyp", false);
+      const linker = finished.find(
+        (w) => w.link && w.link.portalId === seed.portalId && w.link.t === seed.t && w.link.dir === seed.dir
+      );
+      if (!linker) return failWorld(board, finished, hypSeeds, collisionTable, circuit, "unjustified-exit", false);
+    }
+
+    if (finished.some((ball) => ball.end === "unlinked-launch")) {
+      return failWorld(board, finished, hypSeeds, collisionTable, circuit, "unlinked-launch", false);
+    }
+
+    const placed = findBalls(board).filter((ball) => board.allowJinn || !ball.jinn);
+    for (const ball of placed) {
+      const group = packed.groups.find((item) => item.timelineIds.some((id) => {
+        const line = packed.worldlines.find((w) => w.id === id);
+        return line && line.originId === ball.id;
+      }));
+      if (!group || !group.closed) {
+        return failWorld(board, finished, hypSeeds, collisionTable, circuit, "ball-missed", false);
+      }
+    }
+
+    packed.ok = true;
+    packed.reason = "consistent";
+    return packed;
   }
 
   function buildGroups(worldlines) {
@@ -974,6 +1031,49 @@
       )
       .sort()
       .join("|");
+  }
+
+  function historyHasPose(history, t, x, y, dir) {
+    return !!(
+      history &&
+      (history.worldlines || []).some((line) =>
+        (line.points || []).some((p) => p.t === t && p.x === x && p.y === y && (!dir || p.dir === dir))
+      )
+    );
+  }
+
+  function assumptionInputs(assumptions) {
+    const hypSeeds = [];
+    const forceActive = [];
+    (assumptions || []).forEach((item, i) => {
+      if (item.kind === "ball") {
+        hypSeeds.push({
+          portalId: "assume:" + (item.id || i),
+          t: Number(item.t),
+          x: Number(item.x),
+          y: Number(item.y),
+          dir: item.dir,
+          assumed: true,
+        });
+      } else if (item.kind === "active") {
+        forceActive.push({ t: Number(item.t), x: Number(item.x), y: Number(item.y) });
+      }
+    });
+    return { hypSeeds, forceActive };
+  }
+
+  function realizeAssumed(board, assumptions) {
+    const { hypSeeds, forceActive } = assumptionInputs(assumptions);
+    const naive = realize(board, [], { forceActive });
+    const needed = hypSeeds.filter((seed) => !historyHasPose(naive, seed.t, seed.x, seed.y, seed.dir));
+    if (!needed.length) return naive;
+    return realize(board, needed, { forceActive });
+  }
+
+  function solveAssumed(board, assumptions, options) {
+    P.indexBoard(board);
+    board.allowJinn = !!(options && options.allowJinn);
+    return realizeAssumed(board, assumptions);
   }
 
   function solve(board, options) {
@@ -1329,6 +1429,9 @@
   root.Solver = {
     solve,
     realize,
+    packHistory,
+    realizeAssumed,
+    solveAssumed,
     sampleHistory,
     sampleVisualHistory,
     sampleVisualTimeline,

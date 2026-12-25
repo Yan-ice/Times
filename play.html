@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="styles.css?v=enter4" />
   <link rel="stylesheet" href="editor.css?v=enter4" />
   <link rel="stylesheet" href="hub.css?v=enter4" />
-  <link rel="stylesheet" href="play.css?v=enter4" />
+  <link rel="stylesheet" href="play.css?v=assume3" />
   <style>
     body.mode-play #campaignView { display: none !important; }
     body.mode-play #playView { display: grid !important; }
@@ -54,9 +54,9 @@
       <canvas id="playCanvas" width="920" height="560"></canvas>
       <div class="transport play-transport">
         <button id="toStart" type="button">|<</button>
-        <button id="playBtn" type="button">播放</button>
-        <label>t = <strong id="timeLabel">0.00</strong></label>
-        <input id="timeSlider" type="range" min="0" max="1000" value="0" />
+        <button id="playBtn" type="button" hidden>播放</button>
+        <label>t = <strong id="timeLabel">0</strong></label>
+        <input id="timeSlider" type="range" min="0" max="24" value="0" step="1" />
       </div>
       <p id="playStatus" class="follow-status">正在加载关卡…</p>
     </section>
@@ -69,16 +69,30 @@
       <p id="goalText" class="follow-status"></p>
       <button id="checkBtn" type="button">检查这一桌</button>
       <button id="nextBtn" type="button" hidden>下一关</button>
+      <div class="assume-panel">
+        <div class="panel-head">
+          <h2>假定</h2>
+          <p>把时间轴停在某一刻再点台面。只有拖到这个时刻，假定才会在预览里生效：默认的门被驱动后会打开，球能穿过。闭环要求每一条假定都被满足。</p>
+        </div>
+        <div class="assume-tools">
+          <button id="assumeBallE" type="button">小球向东</button>
+          <button id="assumeBallS" type="button">小球向南</button>
+          <button id="assumeBallW" type="button">小球向西</button>
+          <button id="assumeBallN" type="button">小球向北</button>
+          <button id="assumeActiveBtn" type="button">假定激活</button>
+        </div>
+        <ul id="assumeList"></ul>
+      </div>
     </aside>
   </main>
 
   <script src="physics.js?v=door2"></script>
   <script src="glyphs.js?v=door2"></script>
   <script src="components.js?v=door2"></script>
-  <script src="solver.js?v=door2"></script>
+  <script src="solver.js?v=assume4"></script>
   <script src="boards.js"></script>
   <script src="editor-core.js?v=door2"></script>
-  <script src="play-core.js?v=door2"></script>
-  <script src="play.js?v=door2"></script>
+  <script src="play-core.js?v=assume4"></script>
+  <script src="play.js?v=assume3"></script>
 </body>
 </html>

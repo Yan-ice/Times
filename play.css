@@ -48,8 +48,66 @@ body.mode-play #playView {
 #judgeStatus.status-ok { color: var(--ok); }
 #judgeStatus.status-bad { color: var(--danger); }
 
+.assume-panel { margin-top: 18px; }
+.assume-tools {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.assume-tools button { width: 100%; margin: 0; }
+#assumeActiveBtn { grid-column: 1 / -1; }
+#assumeList {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0 0;
+}
+#assumeList li {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.4;
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+#assumeList .assume-copy { flex: 1; }
+#assumeList .assume-ok { color: var(--ok); }
+#assumeList .assume-bad { color: var(--danger); }
+#assumeList .assume-wait { color: var(--muted); }
+#assumeList button {
+  width: auto;
+  margin: 0;
+  padding: 2px 8px;
+}
+#assumeList .assume-empty {
+  color: var(--muted);
+  font-size: 13px;
+  padding: 8px 0 0;
+}
+
 .play-chrome { position: relative; z-index: 1; }
-.play-transport { grid-template-columns: auto auto auto 1fr; }
+.play-transport { grid-template-columns: auto auto 1fr; }
+#playBtn[hidden] { display: none !important; }
+body.is-reviewing #playCanvas {
+  pointer-events: none;
+  cursor: default;
+}
+body.is-reviewing .palette button,
+body.is-reviewing .editor-tools button,
+body.is-reviewing .assume-tools button,
+body.is-reviewing #assumeList button,
+body.is-reviewing #toStart,
+body.is-reviewing #playBtn,
+body.is-reviewing #timeSlider,
+body.is-reviewing #nextBtn {
+  pointer-events: none;
+  opacity: 0.45;
+}
+body.is-reviewing #checkBtn {
+  background: #3a2a14;
+  border-color: var(--gold);
+}
 .play-back { margin: 0; }
 
 .play-body .campaign-view { position: relative; z-index: 1; }

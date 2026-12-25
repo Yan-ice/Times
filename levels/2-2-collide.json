@@ -2,17 +2,17 @@
   "id": "2-2-collide",
   "name": "对撞折返",
   "brief": "两球迎面相遇时会沿原路折返。靶放在它们身后：只有撞上之后，小球才会朝靶走。",
-  "w": 16,
-  "h": 10,
+  "w": 7,
+  "h": 9,
   "tMin": -4,
-  "tMax": 28,
+  "tMax": 16,
   "maxTrips": 6,
   "jinnDefault": false,
   "removed": ["G", "G2"],
   "instances": [
-    { "id": "L", "type": "ball", "x": 3, "y": 5, "facing": "E" },
-    { "id": "L2", "type": "ball", "x": 11, "y": 5, "facing": "W" },
-    { "id": "G", "type": "target", "x": 1, "y": 5 },
-    { "id": "G2", "type": "target", "x": 13, "y": 5 }
+    { "id": "L", "type": "ball", "x": 2, "y": 4, "facing": "E" },
+    { "id": "L2", "type": "ball", "x": 4, "y": 4, "facing": "W" },
+    { "id": "G", "type": "target", "x": 0, "y": 4 },
+    { "id": "G2", "type": "target", "x": 6, "y": 4 }
   ]
 }

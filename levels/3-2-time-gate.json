@@ -2,16 +2,16 @@
   "id": "3-2-time-gate",
   "name": "放上时间门",
   "brief": "把时间门放到通道里。小球穿过它时位置不变，只是时间被拨动，然后继续入靶，形成闭环。",
-  "w": 16,
-  "h": 10,
+  "w": 7,
+  "h": 9,
   "tMin": -8,
-  "tMax": 28,
+  "tMax": 20,
   "maxTrips": 6,
   "jinnDefault": false,
   "removed": ["T"],
   "instances": [
-    { "id": "L", "type": "ball", "x": 1, "y": 5, "facing": "E" },
-    { "id": "T", "type": "time", "x": 7, "y": 5, "facing": "E", "meta": { "dt": 6 } },
-    { "id": "G", "type": "target", "x": 13, "y": 5 }
+    { "id": "L", "type": "ball", "x": 2, "y": 4, "facing": "E" },
+    { "id": "T", "type": "time", "x": 4, "y": 4, "facing": "E", "meta": { "dt": 6 } },
+    { "id": "G", "type": "target", "x": 6, "y": 4 }
   ]
 }
