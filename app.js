@@ -220,7 +220,7 @@
 
   function deviceActiveNow(x, y) {
     const history = currentHistory();
-    const t = Math.floor(state.time);
+    const t = Physics.circuitTick(state.time);
     const dev = Physics.deviceAt(state.board, x, y);
     if (!dev) return true;
     return Physics.deviceIsActive(dev, (id) => {
@@ -238,8 +238,8 @@
       return;
     }
     const history = currentHistory();
-    const t = Math.floor(state.time);
-    circuitStatus.textContent = "t=" + t + " 时的控制器输出。普通元件低电平激活，反转元件高电平才生效。";
+    const t = Physics.circuitTick(state.time);
+    circuitStatus.textContent = "t=" + t + " 时的控制器输出（开关/触发器在踩中前 0.5 拍已生效）。普通元件低电平激活，反转元件高电平才生效。";
     controllers.forEach((ctrl) => {
       const row = document.createElement("div");
       const level = history && history.circuit && history.circuit[ctrl.id] ? history.circuit[ctrl.id][t] || 0 : ctrl.initial || 0;

@@ -160,8 +160,30 @@ const wallBoard = Boards.compileScene({
   ],
 });
 const wallHit = Solver.realize(wallBoard, []);
-assert(wallHit.world.finished.some((ball) => ball.end === "wall"), "a ball that meets a wall disappears");
-assert(Solver.solve(wallBoard, { allowJinn: false }).histories.length === 0, "a wall hit leaves no closed history");
+assert(wallHit.world.finished.some((ball) => ball.end !== "wall" && ball.dir === "W" || ball.end === "rim"), "a closed door reflects a ball that crosses it");
+assert(!wallHit.world.finished.some((ball) => ball.end === "wall"), "crossing a closed door does not destroy the ball");
+assert(Solver.solve(wallBoard, { allowJinn: false }).histories.length === 0, "a reflected door bounce leaves no closed history");
+const sideWallBoard = Boards.compileScene({
+  id: "wall-side",
+  name: "wall side",
+  w: 8,
+  h: 8,
+  tMin: -2,
+  tMax: 12,
+  instances: [
+    { id: "L", type: "ball", x: 4, y: 1, facing: "S" },
+    { id: "A", type: "wall", x: 4, y: 3, facing: "E" },
+    { id: "G", type: "target", x: 4, y: 6 },
+  ],
+});
+const sideWall = Solver.realize(sideWallBoard, []);
+assert(sideWall.world.finished.some((ball) => ball.end === "wall"), "a ball that runs parallel to a door is destroyed early");
+const switchHit = Solver.buildCircuit(compiledSwitch, [
+  { path: [{ t: 5, x: 4, y: 4 }] },
+]);
+assert(switchHit.level("S", 5) === 1, "a switch hit at t is high at t");
+assert(switchHit.level("S", 4.5) === 1, "a switch hit at t is already high at t-0.5");
+assert(switchHit.level("S", 4.49) === 0, "a switch hit at t is still low just before t-0.5");
 const invertWallBoard = Boards.compileScene({
   id: "invert-wall",
   name: "invert wall",

@@ -161,7 +161,7 @@
     window.scrollTo(0, 0);
     playEyebrow.textContent = "闯关";
     playTitle.textContent = "选择章节";
-    playSub.textContent = "从第一章「基础」开始。先认识发射器和靶，再依次熟悉反射面、墙、开关和触发器。";
+    playSub.textContent = "从第一章「基础」开始。先认识发射器和靶，再依次熟悉反射面、门、开关和触发器。";
     playActions.innerHTML =
       "<a class=\"text-link\" href=\"index.html\">主页</a>" +
       "<a class=\"text-link\" href=\"editor.html\">创意工坊</a>";
@@ -357,7 +357,7 @@
     });
 
     const history = currentHistory();
-    const tNow = Math.floor(state.time);
+    const tNow = Physics.circuitTick(state.time);
     state.level.instances.forEach((inst) => {
       if (!Physics.CONTROLLABLE[inst.type]) return;
       const inputs = (state.level.instances || [])

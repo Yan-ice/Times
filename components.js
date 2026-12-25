@@ -24,7 +24,7 @@
     },
     wall: {
       id: "wall",
-      name: "墙",
+      name: "门",
       facing: "E",
       meta: { invert: false },
     },
@@ -84,6 +84,9 @@
     }
     if (template.id === "mirror" && !MIRROR_FACING[facing]) {
       throw new Error("反射面朝向无效: " + instance.id);
+    }
+    if (template.id === "wall" && !CARDINALS[facing]) {
+      throw new Error("门朝向无效: " + instance.id);
     }
     if (template.id === "time" && meta.dt == null) meta.dt = 0;
     if ((template.id === "switch" || template.id === "trigger") && !Array.isArray(meta.targets)) {

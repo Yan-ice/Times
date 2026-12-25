@@ -139,7 +139,7 @@
         return {
           ok: false,
           reason: "wall",
-          message: "有小球撞上了墙，小球消失，闯关失败。",
+          message: "有小球从侧面撞上了门，小球消失，闯关失败。",
           result: check.result || null,
           history: check.history || null,
         };
@@ -156,7 +156,7 @@
       return {
         ok: false,
         reason: "wall",
-        message: "有小球撞上了墙，小球消失，闯关失败。",
+        message: "有小球从侧面撞上了门，小球消失，闯关失败。",
         result: check.result,
         history: check.history,
       };

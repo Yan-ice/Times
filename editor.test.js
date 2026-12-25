@@ -26,7 +26,13 @@ assert(!EditorCore.validate(paradox).ok, "a paradox scene is not valid until eve
 
 const wall = EditorCore.place(scene, "wall", 5, 2);
 assert(wall.id === "A" && wall.type === "wall", "placing a wall assigns the wall id");
+assert(wall.facing === "E", "a new door starts as a vertical line");
 assert(wall.meta.invert === false, "a wall starts active and can be inverted like other devices");
+EditorCore.rotate(scene, "A");
+assert(EditorCore.instanceById(scene, "A").facing === "S", "rotate turns a door from vertical to horizontal");
+EditorCore.rotate(scene, "A");
+EditorCore.rotate(scene, "A");
+EditorCore.rotate(scene, "A");
 const wallSwitch = EditorCore.place(scene, "switch", 4, 3);
 EditorCore.updateInstance(scene, wallSwitch.id, { meta: { targets: ["A"] } });
 assert(EditorCore.compileCheck(scene).ok, "a switch can target a wall");

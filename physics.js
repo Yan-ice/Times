@@ -15,8 +15,14 @@
  * A ball marker is not a controllable component. Every other placed
  * component is controllable and active-low: low level = activated,
  * high level = deactivated. Switches and triggers output levels to any
- * number of components. meta.invert flips that polarity: the default
- * state is deactivated, and a high level activates the component.
+ * number of components. A hit at integer t is already high from t-0.5.
+ * meta.invert flips that polarity: the default state is deactivated,
+ * and a high level activates the component.
+ *
+ * A door (type wall) is a horizontal or vertical line. Crossing it is
+ * checked on arrival: an active door reflects, an inactive door lets
+ * the ball through. Approaching parallel to the line destroys the ball
+ * before it enters the cell.
  */
 (function (root) {
   const DIRS = {
@@ -97,6 +103,24 @@
 
   function reflectMirror(kind, dir) {
     return kind === "slash" ? MIRROR_SLASH[dir] : MIRROR_BACKSLASH[dir];
+  }
+
+  function circuitTick(t) {
+    return Math.floor(Number(t) + 0.5);
+  }
+
+  function doorAxis(facing) {
+    return facing === "N" || facing === "S" ? "EW" : "NS";
+  }
+
+  function doorCrossing(facing, dir) {
+    const axis = doorAxis(facing);
+    if (axis === "NS") return dir === "E" || dir === "W";
+    return dir === "N" || dir === "S";
+  }
+
+  function doorParallel(facing, dir) {
+    return !doorCrossing(facing, dir);
   }
 
   function collide(dirA, dirB) {
@@ -229,6 +253,10 @@
     timePortalDirs,
     timePortalShift,
     reflectMirror,
+    circuitTick,
+    doorAxis,
+    doorCrossing,
+    doorParallel,
     collide,
     cloneBoard,
     makeEmptyBoard,

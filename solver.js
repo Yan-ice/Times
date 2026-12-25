@@ -95,8 +95,9 @@
     return {
       levels,
       level(id, t) {
-        if (!this.levels[id] || this.levels[id][t] == null) return 0;
-        return this.levels[id][t];
+        const tick = P.circuitTick(t);
+        if (!this.levels[id] || this.levels[id][tick] == null) return 0;
+        return this.levels[id][tick];
       },
       active(board, id, t) {
         const dev = P.deviceById(board, id);
@@ -299,9 +300,14 @@
         destroyBall(ball, "drain");
         break;
       }
-      if (cell.type === "wall" && cellActive) {
-        destroyBall(ball, "wall");
-        break;
+      if (cell.type === "wall") {
+        if (P.doorParallel(cell.facing, ball.dir)) {
+          destroyBall(ball, "wall");
+          break;
+        }
+        if (cellActive) {
+          ball.dir = P.DIRS[ball.dir].opp;
+        }
       }
       if (cell.type === "target" && cellActive) {
         const target = findTarget(board);
@@ -392,6 +398,11 @@
           continue;
         }
         destroyBall(ball, "rim");
+        break;
+      }
+      const nextCell = P.cellAt(board, nx, ny);
+      if (nextCell.type === "wall" && P.doorParallel(nextCell.facing, ball.dir)) {
+        destroyBall(ball, "wall");
         break;
       }
       const nextTime = P.timePortalAt(board, nx, ny);

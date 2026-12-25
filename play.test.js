@@ -114,7 +114,7 @@ PlayCore.placePiece(two, "M", 10, 2);
 PlayCore.placePiece(two, "M2", 10, 7);
 PlayCore.rotatePiece(two, "M2");
 const eastHit = PlayCore.judge(two);
-assert(!eastHit.ok && eastHit.reason === "wall", "entering the target from the walled side hits the wall");
+assert(!eastHit.ok, "entering the target from the walled side does not clear");
 PlayCore.removePiece(two, "M");
 PlayCore.removePiece(two, "M2");
 PlayCore.placePiece(two, "M", 2, 2);

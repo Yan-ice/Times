@@ -59,18 +59,19 @@
     ctx.stroke();
   }
 
-  function drawWall(ctx, size) {
-    const s = size * 0.32;
-    ctx.fillStyle = "#6d6258";
-    ctx.fillRect(-s, -s, s * 2, s * 2);
+  function drawWall(ctx, facing, size) {
+    const s = size * 0.36;
     ctx.strokeStyle = "#d9cbb8";
     ctx.lineWidth = 2;
-    ctx.strokeRect(-s, -s, s * 2, s * 2);
+    ctx.lineCap = "round";
     ctx.beginPath();
-    ctx.moveTo(-s, 0);
-    ctx.lineTo(s, 0);
-    ctx.moveTo(0, -s);
-    ctx.lineTo(0, s);
+    if (facing === "N" || facing === "S") {
+      ctx.moveTo(-s, 0);
+      ctx.lineTo(s, 0);
+    } else {
+      ctx.moveTo(0, -s);
+      ctx.lineTo(0, s);
+    }
     ctx.stroke();
   }
 
@@ -131,7 +132,7 @@
       return;
     }
     if (type === "wall") {
-      drawWall(ctx, size);
+      drawWall(ctx, facing, size);
       ctx.restore();
       return;
     }
