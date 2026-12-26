@@ -1,8 +1,7 @@
 {
   "id": "3-2-time-gate",
-  "name": "放上时间门",
-  "brief": "把时间门放到通道里。小球穿过它时位置不变，只是时间被拨动，然后继续入靶，形成闭环。",
-  "w": 7,
+  "name": "穿过时间门",
+  "w": 9,
   "h": 9,
   "tMin": -8,
   "tMax": 20,
@@ -10,8 +9,23 @@
   "jinnDefault": false,
   "removed": ["T"],
   "instances": [
-    { "id": "L", "type": "ball", "x": 2, "y": 4, "facing": "E" },
-    { "id": "T", "type": "time", "x": 4, "y": 4, "facing": "E", "meta": { "dt": 6 } },
-    { "id": "G", "type": "target", "x": 6, "y": 4 }
+    { "id": "L", "type": "ball", "x": 1, "y": 1, "facing": "E" },
+    { "id": "T", "type": "time", "x": 4, "y": 5, "facing": "E", "meta": {"dt":-12} },
+    { "id": "G", "type": "target", "x": 7, "y": 1, "facing": "E" },
+    { "id": "A", "type": "wall", "x": 5, "y": 1, "facing": "E" },
+    { "id": "M2", "type": "mirror", "x": 7, "y": 5, "facing": "backslash" },
+    { "id": "M3", "type": "mirror", "x": 7, "y": 7, "facing": "slash" },
+    { "id": "L2", "type": "ball", "x": 1, "y": 5, "facing": "E" },
+    { "id": "A2", "type": "wall", "x": 0, "y": 3, "facing": "S" },
+    { "id": "A3", "type": "wall", "x": 1, "y": 3, "facing": "S" },
+    { "id": "A4", "type": "wall", "x": 2, "y": 3, "facing": "S" },
+    { "id": "A5", "type": "wall", "x": 3, "y": 3, "facing": "S" },
+    { "id": "A6", "type": "wall", "x": 4, "y": 3, "facing": "S" },
+    { "id": "A7", "type": "wall", "x": 5, "y": 3, "facing": "S" },
+    { "id": "A8", "type": "wall", "x": 6, "y": 3, "facing": "S" },
+    { "id": "A9", "type": "wall", "x": 7, "y": 3, "facing": "S" },
+    { "id": "A10", "type": "wall", "x": 8, "y": 3, "facing": "N" },
+    { "id": "W", "type": "switch", "x": 4, "y": 7, "facing": "E", "meta": {"targets":["A"],"initial":0} },
+    { "id": "G2", "type": "target", "x": 1, "y": 7, "facing": "E" }
   ]
 }

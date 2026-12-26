@@ -1,0 +1,215 @@
+{
+  "id": "3-4-sync",
+  "name": "同步行动",
+  "w": 9,
+  "h": 9,
+  "tMin": -8,
+  "tMax": 16,
+  "maxTrips": 6,
+  "instances": [
+    {
+      "id": "L",
+      "type": "ball",
+      "x": 1,
+      "y": 1,
+      "facing": "E"
+    },
+    {
+      "id": "T",
+      "type": "time",
+      "x": 3,
+      "y": 1,
+      "facing": "E",
+      "meta": {
+        "dt": -2
+      }
+    },
+    {
+      "id": "G2",
+      "type": "target",
+      "x": 7,
+      "y": 5,
+      "facing": "E"
+    },
+    {
+      "id": "L4",
+      "type": "ball",
+      "x": 1,
+      "y": 5,
+      "facing": "E"
+    },
+    {
+      "id": "A2",
+      "type": "wall",
+      "x": 2,
+      "y": 5,
+      "facing": "E"
+    },
+    {
+      "id": "A4",
+      "type": "wall",
+      "x": 6,
+      "y": 5,
+      "facing": "E"
+    },
+    {
+      "id": "L5",
+      "type": "ball",
+      "x": 5,
+      "y": 5,
+      "facing": "E"
+    },
+    {
+      "id": "G4",
+      "type": "target",
+      "x": 3,
+      "y": 5,
+      "facing": "E"
+    },
+    {
+      "id": "W",
+      "type": "switch",
+      "x": 4,
+      "y": 1,
+      "facing": "E",
+      "meta": {
+        "targets": [
+          "A12"
+        ],
+        "initial": 0
+      }
+    },
+    {
+      "id": "W2",
+      "type": "switch",
+      "x": 6,
+      "y": 1,
+      "facing": "E",
+      "meta": {
+        "targets": [
+          "A4"
+        ],
+        "initial": 0
+      }
+    },
+    {
+      "id": "G5",
+      "type": "target",
+      "x": 7,
+      "y": 1,
+      "facing": "E"
+    },
+    {
+      "id": "T3",
+      "type": "time",
+      "x": 5,
+      "y": 1,
+      "facing": "E",
+      "meta": {
+        "dt": -2
+      }
+    },
+    {
+      "id": "A",
+      "type": "wall",
+      "x": 0,
+      "y": 3,
+      "facing": "S"
+    },
+    {
+      "id": "A3",
+      "type": "wall",
+      "x": 1,
+      "y": 3,
+      "facing": "S"
+    },
+    {
+      "id": "A5",
+      "type": "wall",
+      "x": 2,
+      "y": 3,
+      "facing": "S"
+    },
+    {
+      "id": "A6",
+      "type": "wall",
+      "x": 3,
+      "y": 3,
+      "facing": "S"
+    },
+    {
+      "id": "A7",
+      "type": "wall",
+      "x": 4,
+      "y": 3,
+      "facing": "S"
+    },
+    {
+      "id": "A8",
+      "type": "wall",
+      "x": 5,
+      "y": 3,
+      "facing": "S"
+    },
+    {
+      "id": "A9",
+      "type": "wall",
+      "x": 6,
+      "y": 3,
+      "facing": "S"
+    },
+    {
+      "id": "A10",
+      "type": "wall",
+      "x": 7,
+      "y": 3,
+      "facing": "S"
+    },
+    {
+      "id": "A11",
+      "type": "wall",
+      "x": 8,
+      "y": 3,
+      "facing": "N"
+    },
+    {
+      "id": "W3",
+      "type": "switch",
+      "x": 2,
+      "y": 1,
+      "facing": "E",
+      "meta": {
+        "targets": [
+          "A2"
+        ],
+        "initial": 0
+      }
+    },
+    {
+      "id": "L2",
+      "type": "ball",
+      "x": 3,
+      "y": 7,
+      "facing": "E"
+    },
+    {
+      "id": "A12",
+      "type": "wall",
+      "x": 4,
+      "y": 7,
+      "facing": "E"
+    },
+    {
+      "id": "G",
+      "type": "target",
+      "x": 5,
+      "y": 7,
+      "facing": "E"
+    }
+  ],
+  "jinnDefault": false,
+  "removed": [
+    "T",
+    "T3"
+  ]
+}

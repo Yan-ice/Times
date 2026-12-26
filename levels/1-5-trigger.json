@@ -1,17 +1,29 @@
 {
   "id": "1-5-trigger",
   "name": "点亮靶子",
-  "brief": "这面靶打开了反转，默认失效。触发器被碰后会输出一段时间高电平。把触发器放到小球路上，高电平会把靶打开，小球才能入靶。",
-  "w": 7,
+  "w": 9,
   "h": 9,
   "tMin": -4,
   "tMax": 16,
   "maxTrips": 6,
   "jinnDefault": false,
-  "removed": ["P"],
+  "removed": ["M4","M3"],
   "instances": [
-    { "id": "L", "type": "ball", "x": 2, "y": 4, "facing": "E" },
-    { "id": "P", "type": "trigger", "x": 4, "y": 4, "meta": { "n": 8, "targets": ["G"] } },
-    { "id": "G", "type": "target", "x": 6, "y": 4, "meta": { "invert": true } }
+    { "id": "L", "type": "ball", "x": 1, "y": 4, "facing": "E" },
+    { "id": "P", "type": "trigger", "x": 4, "y": 2, "facing": "E", "meta": {"n":4,"targets":["A","A2","A3","A4","A5","A6","A7","A8","A9"],"initial":0} },
+    { "id": "G", "type": "target", "x": 7, "y": 4, "facing": "E" },
+    { "id": "A", "type": "wall", "x": 6, "y": 4, "facing": "E" },
+    { "id": "A2", "type": "wall", "x": 6, "y": 3, "facing": "E" },
+    { "id": "A3", "type": "wall", "x": 6, "y": 5, "facing": "E" },
+    { "id": "M3", "type": "mirror", "x": 3, "y": 2, "facing": "slash" },
+    { "id": "M4", "type": "mirror", "x": 3, "y": 4, "facing": "slash" },
+    { "id": "M5", "type": "mirror", "x": 7, "y": 6, "facing": "slash" },
+    { "id": "M6", "type": "mirror", "x": 7, "y": 2, "facing": "backslash" },
+    { "id": "A4", "type": "wall", "x": 6, "y": 0, "facing": "E" },
+    { "id": "A5", "type": "wall", "x": 6, "y": 1, "facing": "E" },
+    { "id": "A6", "type": "wall", "x": 6, "y": 2, "facing": "E" },
+    { "id": "A7", "type": "wall", "x": 6, "y": 6, "facing": "E" },
+    { "id": "A8", "type": "wall", "x": 6, "y": 7, "facing": "E" },
+    { "id": "A9", "type": "wall", "x": 6, "y": 8, "facing": "E" }
   ]
 }

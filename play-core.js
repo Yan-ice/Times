@@ -1,6 +1,8 @@
 /* Playable levels for the first core loop.
  * A level is a valid scene plus the controls that were taken off.
  * The player puts those pieces back so every ball closes in time or lands on the target.
+ * Campaign judging uses the low-level solver (solveAssumed) and the player's assumptions.
+ * Workshop validation uses the advanced search solver and can list those assumptions.
  */
 (function (root) {
   const Core = root.EditorCore;
@@ -77,6 +79,11 @@
   }
 
   function rotatePiece(level, id) {
+    const piece = trayPiece(level, id);
+    if (piece) {
+      piece.facing = Core.rotateFacing(piece.type, piece.facing);
+      return piece;
+    }
     if (isLocked(level, id)) throw new Error("锁定组件不能旋转");
     return Core.rotate(level, id);
   }
@@ -150,6 +157,7 @@
   }
 
   function assumptionText(item) {
+    if (root.Solver && root.Solver.assumptionText) return root.Solver.assumptionText(item);
     const where = "t=" + item.t + " · (" + item.x + "," + item.y + ")";
     if (item.kind === "ball") return where + " · 小球向" + (DIR_NAME[item.dir] || item.dir);
     return where + " · 方块被驱动";
@@ -218,15 +226,6 @@
 
   function judge(level, options) {
     const assumptions = (options && options.assumptions) || [];
-    if ((level.tray || []).length) {
-      return withReports({
-        ok: false,
-        reason: "inventory",
-        message: "还有摘下的控件没有放回。",
-        result: null,
-        history: null,
-      }, null, assumptions);
-    }
     const scene = boardScene(level);
     const compiled = Core.compileCheck(scene);
     if (!compiled.ok) {

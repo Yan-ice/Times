@@ -1,6 +1,7 @@
 /* Independent scene editor model.
  * Works on scene configs: metadata plus instances.
  * The page UI calls these operations; it does not own the scene rules.
+ * Self-check uses the advanced history search, and reports the assumptions it needed.
  */
 (function (root) {
   const C = root.Components;
@@ -170,6 +171,7 @@
     }
     if (patch.facing !== undefined) inst.facing = patch.facing;
     if (patch.meta) inst.meta = Object.assign({}, inst.meta, clone(patch.meta));
+    if (inst.type === "trigger") inst.meta.n = C.triggerN(inst.meta.n);
     if (inst.type === "space" && patch.meta && Object.prototype.hasOwnProperty.call(patch.meta, "pair")) {
       scene.instances.forEach((other) => {
         if (other.id !== inst.id && other.meta && other.meta.pair === inst.id) other.meta.pair = null;
@@ -251,7 +253,6 @@
     const out = {
       id: scene.id,
       name: scene.name,
-      brief: scene.brief || "",
       w: scene.w,
       h: scene.h,
       tMin: scene.tMin,
@@ -272,6 +273,7 @@
         return item;
       }),
     };
+    if (scene.brief) out.brief = scene.brief;
     if (scene.jinnDefault != null) out.jinnDefault = !!scene.jinnDefault;
     if (scene.rim) out.rim = scene.rim;
     if (scene.removed && scene.removed.length) out.removed = scene.removed.slice();
@@ -313,7 +315,8 @@
       return { ok: false, error: "缺少求解器，无法自检小球是否闭环或入靶。" };
     }
     const board = root.Boards.compileScene(exportScene(scene), options && options.loose ? { loose: true } : null);
-    const result = root.Solver.solve(board, {
+    const advanced = root.Solver.solveAdvanced || root.Solver.solve;
+    const result = advanced(board, {
       allowJinn: !!scene.jinnDefault,
       maxHistories: (options && options.maxHistories) || 8,
       maxSeeds: (options && options.maxSeeds) || 2,
@@ -329,16 +332,22 @@
           : "自检未通过：所有小球都要时间闭环或落到靶上。",
         result,
         history: null,
+        assumptions: [],
       };
     }
+    const assumptions = history.assumptions || (root.Solver.historyAssumptions ? root.Solver.historyAssumptions(history) : []);
+    const assumeNote = assumptions.length
+      ? " 用到 " + assumptions.length + " 条假定。"
+      : " 没有用到额外假定。";
     return {
       ok: true,
       error: "",
-      message: (scene.removed && scene.removed.length)
+      message: ((scene.removed && scene.removed.length)
         ? "有效：所有小球都已时间闭环或落到靶上。已记录摘下的控件，这份配置也可以当关卡。"
-        : "有效：所有小球都已时间闭环或落到靶上。",
+        : "有效：所有小球都已时间闭环或落到靶上。") + assumeNote,
       result,
       history,
+      assumptions,
     };
   }
 

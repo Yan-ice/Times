@@ -1,15 +1,14 @@
 {
   "id": "1-1-shot",
   "name": "直达靶心",
-  "brief": "桌上的小球记下它在 t=0 的位置和朝向，会沿箭头一直走。靶已经在它正前方。点检查：小球入靶后回到自己的起点，这就过关。",
-  "w": 7,
+  "w": 9,
   "h": 9,
   "tMin": -4,
   "tMax": 16,
   "maxTrips": 6,
   "jinnDefault": false,
   "instances": [
-    { "id": "L", "type": "ball", "x": 2, "y": 4, "facing": "E" },
+    { "id": "L", "type": "ball", "x": 1, "y": 4, "facing": "E" },
     { "id": "G", "type": "target", "x": 6, "y": 4 }
   ]
 }

@@ -67,6 +67,11 @@
     return JSON.parse(JSON.stringify(meta || {}));
   }
 
+  function triggerN(value) {
+    const n = Math.round(Number(value));
+    return Number.isFinite(n) && n >= 1 ? n : 1;
+  }
+
   function resolveInstance(instance) {
     if (!instance || !instance.type) throw new Error("实例缺少 type");
     const type = instance.type === "launcher" ? "ball" : instance.type;
@@ -89,6 +94,7 @@
       throw new Error("门朝向无效: " + instance.id);
     }
     if (template.id === "time" && meta.dt == null) meta.dt = 0;
+    if (template.id === "trigger") meta.n = triggerN(meta.n);
     if ((template.id === "switch" || template.id === "trigger") && !Array.isArray(meta.targets)) {
       meta.targets = [];
     }
@@ -116,6 +122,7 @@
   root.Components = {
     TEMPLATES,
     resolveInstance,
+    triggerN,
     timeAxis,
     timeDt,
   };

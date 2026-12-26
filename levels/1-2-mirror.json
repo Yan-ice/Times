@@ -1,8 +1,7 @@
 {
   "id": "1-2-mirror",
   "name": "折向靶",
-  "brief": "反射面会把小球折向另一条轴。靶在小球右下方。把摘下的反射面放到路上，让小球折向靶。",
-  "w": 7,
+  "w": 9,
   "h": 9,
   "tMin": -4,
   "tMax": 16,
@@ -10,7 +9,7 @@
   "jinnDefault": false,
   "removed": ["M"],
   "instances": [
-    { "id": "L", "type": "ball", "x": 2, "y": 4, "facing": "E" },
+    { "id": "L", "type": "ball", "x": 1, "y": 4, "facing": "E" },
     { "id": "M", "type": "mirror", "x": 4, "y": 4, "facing": "backslash" },
     { "id": "G", "type": "target", "x": 4, "y": 7 }
   ]

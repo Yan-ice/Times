@@ -192,13 +192,14 @@
         board.devices.push(device);
         if (cell.type === "switch" || cell.type === "trigger") {
           let ctrl = controllerById(board, id);
+          const n = cell.type === "trigger" ? Math.max(1, Math.round(Number(cell.n)) || 1) : cell.n || 1;
           if (!ctrl) {
             ctrl = {
               id,
               type: cell.type,
               x,
               y,
-              n: cell.n || 1,
+              n,
               initial: cell.initial || 0,
               inputs: device.inputs,
               invert: device.invert,
@@ -207,6 +208,7 @@
           } else {
             ctrl.x = x;
             ctrl.y = y;
+            ctrl.n = n;
             ctrl.inputs = device.inputs;
             ctrl.invert = device.invert;
           }

@@ -1,17 +1,16 @@
 {
   "id": "2-1-twins",
   "name": "两颗小球",
-  "brief": "桌上可以同时有多颗小球。每一颗都要入靶或时间闭环。库存里有两面靶，分别放到两条去路上。",
-  "w": 7,
+  "w": 9,
   "h": 9,
   "tMin": -4,
   "tMax": 16,
   "maxTrips": 6,
   "jinnDefault": false,
-  "removed": ["G", "G2"],
+  "removed": ["G","G2"],
   "instances": [
-    { "id": "L", "type": "ball", "x": 2, "y": 4, "facing": "E" },
-    { "id": "L2", "type": "ball", "x": 2, "y": 6, "facing": "E" },
+    { "id": "L", "type": "ball", "x": 1, "y": 4, "facing": "E" },
+    { "id": "L2", "type": "ball", "x": 1, "y": 6, "facing": "E" },
     { "id": "G", "type": "target", "x": 6, "y": 4 },
     { "id": "G2", "type": "target", "x": 6, "y": 6 }
   ]

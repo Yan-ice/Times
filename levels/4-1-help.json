@@ -1,0 +1,59 @@
+{
+  "id": "4-1-help",
+  "name": "过去的帮助",
+  "w": 9,
+  "h": 9,
+  "tMin": -8,
+  "tMax": 16,
+  "maxTrips": 6,
+  "instances": [
+    {
+      "id": "L",
+      "type": "ball",
+      "x": 1,
+      "y": 4,
+      "facing": "E"
+    },
+    {
+      "id": "A",
+      "type": "wall",
+      "x": 2,
+      "y": 4,
+      "facing": "E"
+    },
+    {
+      "id": "T",
+      "type": "time",
+      "x": 4,
+      "y": 4,
+      "facing": "E",
+      "meta": {
+        "dt": -8
+      }
+    },
+    {
+      "id": "S",
+      "type": "switch",
+      "x": 6,
+      "y": 4,
+      "facing": "E",
+      "meta": {
+        "targets": [
+          "A"
+        ],
+        "initial": 0
+      }
+    },
+    {
+      "id": "G",
+      "type": "target",
+      "x": 7,
+      "y": 4,
+      "facing": "E"
+    }
+  ],
+  "jinnDefault": false,
+  "removed": [
+    "T"
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "id": "3-3-parallel",
+  "name": "平行时空",
+  "w": 9,
+  "h": 9,
+  "tMin": -8,
+  "tMax": 20,
+  "maxTrips": 6,
+  "jinnDefault": false,
+  "removed": ["T", "T2"],
+  "instances": [
+    { "id": "L", "type": "ball", "x": 1, "y": 2, "facing": "E" },
+    { "id": "T", "type": "time", "x": 2, "y": 2, "facing": "E", "meta": { "dt": -8 } },
+    { "id": "G", "type": "target", "x": 7, "y": 2, "facing": "E" },
+    { "id": "L2", "type": "ball", "x": 1, "y": 6, "facing": "E" },
+    { "id": "T2", "type": "time", "x": 4, "y": 2, "facing": "E", "meta": { "dt": 8 } },
+    { "id": "G2", "type": "target", "x": 7, "y": 6, "facing": "E" },
+    { "id": "A", "type": "wall", "x": 0, "y": 4, "facing": "S" },
+    { "id": "A2", "type": "wall", "x": 1, "y": 4, "facing": "S" },
+    { "id": "A3", "type": "wall", "x": 2, "y": 4, "facing": "S" },
+    { "id": "A4", "type": "wall", "x": 3, "y": 4, "facing": "S" },
+    { "id": "A5", "type": "wall", "x": 4, "y": 4, "facing": "S" },
+    { "id": "A6", "type": "wall", "x": 5, "y": 4, "facing": "S" },
+    { "id": "A7", "type": "wall", "x": 6, "y": 4, "facing": "S" },
+    { "id": "A8", "type": "wall", "x": 7, "y": 4, "facing": "S" },
+    { "id": "A9", "type": "wall", "x": 8, "y": 4, "facing": "S" },
+    { "id": "W", "type": "switch", "x": 3, "y": 2, "facing": "E", "meta": { "targets": ["A10"], "initial": 0 } },
+    { "id": "A10", "type": "wall", "x": 2, "y": 6, "facing": "E" },
+    { "id": "W2", "type": "switch", "x": 5, "y": 6, "facing": "E", "meta": { "targets": ["A11"], "initial": 0 } },
+    { "id": "A11", "type": "wall", "x": 6, "y": 2, "facing": "E" }
+  ]
+}

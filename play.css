@@ -43,8 +43,31 @@ body.mode-play #playView {
   color: var(--muted);
   font-size: 13px;
 }
-#checkBtn, #nextBtn { margin-top: 12px; width: 100%; }
+#checkBtn { margin-top: 12px; width: 100%; }
+#reviewActions {
+  margin-top: 12px;
+  display: grid;
+  gap: 8px;
+}
+#reviewActions[hidden] { display: none !important; }
+#replayBtn, #followBtn, #nextBtn { width: 100%; margin: 0; }
 #nextBtn { background: #314331; border-color: var(--gold); color: #fff; }
+#followHint { margin: 4px 0 0; }
+#followList {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 6px;
+}
+#followList button {
+  width: 100%;
+  margin: 0;
+  text-align: left;
+}
+#followList button.following {
+  outline: 1px solid var(--gold);
+}
 #judgeStatus.status-ok { color: var(--ok); }
 #judgeStatus.status-bad { color: var(--danger); }
 
@@ -100,6 +123,9 @@ body.is-reviewing #assumeList button,
 body.is-reviewing #toStart,
 body.is-reviewing #playBtn,
 body.is-reviewing #timeSlider,
+body.is-reviewing #replayBtn,
+body.is-reviewing #followBtn,
+body.is-reviewing #followList button,
 body.is-reviewing #nextBtn {
   pointer-events: none;
   opacity: 0.45;

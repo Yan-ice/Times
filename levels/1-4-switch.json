@@ -1,18 +1,20 @@
 {
   "id": "1-4-switch",
   "name": "碰一下开关",
-  "brief": "开关被小球碰一次就反转输出。反射面默认激活，会把球折走。把开关放到反射面前面的路上，小球先碰开关，反射面失效，球才能直走进靶。",
-  "w": 7,
+  "w": 9,
   "h": 9,
   "tMin": -4,
   "tMax": 16,
   "maxTrips": 6,
   "jinnDefault": false,
-  "removed": ["S"],
+  "removed": ["M2","M4"],
   "instances": [
-    { "id": "L", "type": "ball", "x": 2, "y": 4, "facing": "E" },
-    { "id": "S", "type": "switch", "x": 4, "y": 4, "meta": { "targets": ["M"] } },
-    { "id": "M", "type": "mirror", "x": 5, "y": 4, "facing": "slash" },
-    { "id": "G", "type": "target", "x": 6, "y": 4 }
+    { "id": "L", "type": "ball", "x": 1, "y": 4, "facing": "E" },
+    { "id": "S", "type": "switch", "x": 4, "y": 4, "facing": "E", "meta": {"targets":["M","M3"],"initial":0} },
+    { "id": "M", "type": "mirror", "x": 5, "y": 4, "facing": "slash", "meta": {"invert":true} },
+    { "id": "G", "type": "target", "x": 7, "y": 4, "facing": "E" },
+    { "id": "M2", "type": "mirror", "x": 5, "y": 2, "facing": "backslash" },
+    { "id": "M3", "type": "mirror", "x": 3, "y": 4, "facing": "backslash", "meta": {"invert":true} },
+    { "id": "M4", "type": "mirror", "x": 3, "y": 2, "facing": "slash" }
   ]
 }

@@ -16,7 +16,9 @@ function assert(cond, msg) {
 }
 
 const scene = EditorCore.emptyScene();
-assert(EditorCore.validate(scene).ok, "empty editor scene should pass the closed-ball self-check");
+const emptyCheck = EditorCore.validate(scene);
+assert(emptyCheck.ok, "empty editor scene should pass the closed-ball self-check");
+assert(Array.isArray(emptyCheck.assumptions) && emptyCheck.assumptions.length === 0, "a straight shot lists no extra assumptions");
 
 const trigger = EditorCore.parseScene(fs.readFileSync(path.join(__dirname, "scenes", "trigger.json"), "utf8"));
 assert(trigger.instances.length === 4, "editor can read a scene file");
@@ -53,6 +55,15 @@ assert(EditorCore.instanceAt(scene, 7, 4).id === "M", "drag moves a component to
 EditorCore.rotate(scene, "L");
 assert(EditorCore.instanceById(scene, "L").facing === "S", "rotate turns a ball");
 const pulse = EditorCore.place(scene, "trigger", 2, 2);
+assert(pulse.meta.n === 1, "a new trigger lasts 1 tick until the duration is set");
+EditorCore.updateInstance(scene, pulse.id, { meta: { n: 8 } });
+assert(EditorCore.instanceById(scene, pulse.id).meta.n === 8, "editor can set trigger duration");
+assert(/"n": 8/.test(EditorCore.serialize(scene)), "saved config keeps trigger duration");
+const pulseBoard = Boards.compileScene(EditorCore.exportScene(scene));
+assert(pulseBoard.controllers.find((c) => c.id === pulse.id).n === 8, "compiled trigger keeps the configured duration");
+EditorCore.updateInstance(scene, pulse.id, { meta: { n: 0 } });
+assert(EditorCore.instanceById(scene, pulse.id).meta.n === 1, "trigger duration clamps to at least 1 tick");
+EditorCore.updateInstance(scene, pulse.id, { meta: { n: 8 } });
 EditorCore.rotate(scene, pulse.id);
 assert(EditorCore.instanceById(scene, pulse.id).facing === "S", "rotate turns a trigger icon");
 

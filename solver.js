@@ -3,6 +3,20 @@
  * Lift the board from (x, y) into spacetime (x, y, t).
  * A time portal keeps (x, y, dir) and identifies t with t+dt(dir).
  * A space portal keeps t and moves the ball to the paired cell.
+ * Visually, the ball fades into the entrance center over 0.5t, snaps to the
+ * paired center, then fades out of that center over 0.5t.
+ *
+ * Two entry points:
+ *   solveAssumed — campaign / low-level: trace only the player's assumptions.
+ *   solve / solveAdvanced — workshop: search portal exits (hypSeeds).
+ *   If a closed door reflects a ball back onto a switch, the circuit iterator
+ *   can stick on that failed history. realize then retries with those doors
+ *   forced open, and keeps the retry only when the resulting circuit actually
+ *   drives them.
+ *
+ *   Grandfather rule: if a portal-born ball's collision or switch/trigger hit
+ *   would change an earlier part of its own loop so that it never leaves the
+ *   portal, the action is cancelled and that ball is destroyed.
  *
  * Code-level rule: a time portal destroys the ball object that entered, then
  * constructs a brand-new ball object at the shifted time. A space portal keeps
@@ -128,7 +142,7 @@
     });
     for (const ball of finished) {
       ball.path.forEach((q) => {
-        if (q.jump) return;
+        if (q.jump || q.kill) return;
         const ctrl = (board.controllers || []).find((c) => c.x === q.x && c.y === q.y);
         if (ctrl) hits[ctrl.id].push(q.t);
       });
@@ -243,7 +257,7 @@
     destroyBall(ball, spawn.kind, { spawn, trips: spawn.trips });
   }
 
-  function traceBall(board, ball, collisionTable, circuit) {
+  function traceBall(board, ball, collisionTable, circuit, kills) {
     const limit = (board.tMax - board.tMin + 10) * 6 + 50;
     let guard = 0;
 
@@ -387,6 +401,13 @@
         continue;
       }
 
+      if (kills && kills.has(grandfatherKey(ball, ball.t, ball.x, ball.y))) {
+        const last = ball.path[ball.path.length - 1];
+        if (last && last.t === ball.t && last.x === ball.x && last.y === ball.y) last.kill = true;
+        destroyBall(ball, "grandfather");
+        break;
+      }
+
       const rec = collisionTable.get(P.key(ball.t, ball.x, ball.y));
       if (rec) {
         if (ball.dir === rec.in0) ball.dir = rec.out0;
@@ -436,7 +457,7 @@
     const occ = new Map();
     for (const ball of balls) {
       ball.path.forEach((q, idx) => {
-        if (q.jump) return;
+        if (q.jump || q.kill) return;
         const k = P.key(q.t, q.x, q.y);
         if (!occ.has(k)) occ.set(k, []);
         occ.get(k).push({ id: ball.id, dir: q.dir, idx, t: q.t, x: q.x, y: q.y });
@@ -449,7 +470,9 @@
     (extras || []).forEach((item, i) => {
       const k = P.key(item.t, item.x, item.y);
       if (!occ.has(k)) occ.set(k, []);
-      occ.get(k).push({
+      const list = occ.get(k);
+      if (list.some((other) => other.dir === item.dir)) return;
+      list.push({
         id: item.id || "assume" + i,
         dir: item.dir,
         idx: -1,
@@ -491,6 +514,140 @@
       if (!vb || va.in0 !== vb.in0 || va.in1 !== vb.in1) return false;
     }
     return true;
+  }
+
+  function grandfatherKey(ball, t, x, y) {
+    const exit = birthExit(ball);
+    if (exit) return ["p", exit.portalId, exit.t, exit.dir, t, x, y].join("@");
+    return ["id", ball.id, t, x, y].join("@");
+  }
+
+  function birthExit(ball) {
+    const first = ((ball && ball.path) || []).find((q) => !q.jump);
+    if (!first || !ball.portalId) return null;
+    return { portalId: ball.portalId, t: first.t, x: first.x, y: first.y, dir: first.dir };
+  }
+
+  function pathHasPortalExit(path, exit) {
+    if (!exit) return false;
+    return (path || []).some(
+      (q) =>
+        q.jump &&
+        q.kind === "time" &&
+        q.to &&
+        q.to.portalId === exit.portalId &&
+        q.to.t === exit.t &&
+        q.to.x === exit.x &&
+        q.to.y === exit.y &&
+        q.to.dir === exit.dir
+    );
+  }
+
+  function poseAt(ball, t, x, y) {
+    return ((ball && ball.path) || []).find((q) => !q.jump && q.t === t && q.x === x && q.y === y) || null;
+  }
+
+  function ghostFrom(board, x, y, dir, t, circuit) {
+    return followGhost(
+      board,
+      {
+        id: "ghost-cause",
+        kind: "ghost",
+        x: x,
+        y: y,
+        dir: dir,
+        t: t,
+      },
+      circuit
+    );
+  }
+
+  function collisionBlocksCause(board, born, partner, t, x, y, circuit, bornDir) {
+    const exit = birthExit(born);
+    if (!exit || !partner) return false;
+    const pose = poseAt(partner, t, x, y);
+    if (!pose) return false;
+    const incoming = pose.dir;
+    const other = bornDir || (poseAt(born, t, x, y) || {}).dir;
+    if (!other) return false;
+    if (!pathHasPortalExit(ghostFrom(board, x, y, incoming, t, circuit), exit)) return false;
+    const bounced = P.collide(incoming, other);
+    if (!bounced) return false;
+    return !pathHasPortalExit(ghostFrom(board, x, y, bounced[0], t, circuit), exit);
+  }
+
+  function stripControllerHits(finished, ballId, board) {
+    return (finished || []).map((ball) => {
+      if (ball.id !== ballId) return ball;
+      return {
+        path: (ball.path || []).filter((q) => {
+          if (q.jump || q.kill) return true;
+          return !(board.controllers || []).some((c) => c.x === q.x && c.y === q.y);
+        }),
+      };
+    });
+  }
+
+  function firstControllerHit(ball, board) {
+    return ((ball && ball.path) || []).find((q) => {
+      if (q.jump || q.kill) return false;
+      return (board.controllers || []).some((c) => c.x === q.x && c.y === q.y);
+    }) || null;
+  }
+
+  function switchHitBlocksCause(board, born, finished, circuit, forceActive) {
+    const exit = birthExit(born);
+    const hit = firstControllerHit(born, board);
+    if (!exit || !hit) return null;
+    const without = buildCircuit(board, stripControllerHits(finished, born.id, board), forceActive);
+    const launchers = findBalls(board).filter((item) => board.allowJinn || !item.jinn);
+    for (const launcher of launchers) {
+      const seed = {
+        id: launcher.id,
+        kind: "ball",
+        identity: launcher.id,
+        origin: { id: launcher.id, x: launcher.x, y: launcher.y, dir: launcher.face },
+        x: launcher.x,
+        y: launcher.y,
+        dir: launcher.face,
+        t: 0,
+      };
+      const withHit = pathHasPortalExit(followGhost(board, seed, circuit), exit);
+      const noHit = pathHasPortalExit(followGhost(board, seed, without), exit);
+      if (noHit && !withHit) return hit;
+    }
+    return null;
+  }
+
+  function detectGrandfatherKills(board, finished, occ, circuit, forceActive, have) {
+    const found = [];
+    const seen = have || new Set();
+    for (const [, list] of occ || []) {
+      if (!list || list.length !== 2) continue;
+      const balls = list.map((item) => (finished || []).find((ball) => ball.id === item.id));
+      for (let i = 0; i < 2; i++) {
+        const born = balls[i];
+        const partner = balls[1 - i];
+        if (!born || born.born !== "time" || !partner) continue;
+        const pose = list[i];
+        const key = grandfatherKey(born, pose.t, pose.x, pose.y);
+        if (seen.has(key)) continue;
+        if (collisionBlocksCause(board, born, partner, pose.t, pose.x, pose.y, circuit, pose.dir)) {
+          found.push(key);
+          seen.add(key);
+        }
+      }
+    }
+    (finished || []).forEach((ball) => {
+      if (!ball || ball.born !== "time") return;
+      const hit = switchHitBlocksCause(board, ball, finished, circuit, forceActive);
+      if (!hit) return;
+      const key = grandfatherKey(ball, hit.t, hit.x, hit.y);
+      if (seen.has(key)) return;
+      found.push(key);
+      seen.add(key);
+    });
+    return found;
   }
 
   function originFromIdentity(finished, identity) {
@@ -555,6 +712,62 @@
     });
   }
 
+  function collectDoorBounces(board, finished) {
+    const found = [];
+    const seen = new Set();
+    (finished || []).forEach((ball) => {
+      const pts = (ball.path || []).filter((p) => !p.jump);
+      pts.forEach((p, i) => {
+        const cell = P.cellAt(board, p.x, p.y);
+        if (!cell || cell.type !== "wall" || !P.doorCrossing(cell.facing, p.dir)) return;
+        const next = pts[i + 1];
+        if (!next || next.dir !== P.DIRS[p.dir].opp) return;
+        const key = p.t + "," + p.x + "," + p.y;
+        if (seen.has(key)) return;
+        seen.add(key);
+        found.push({ t: p.t, x: p.x, y: p.y });
+      });
+    });
+    return found;
+  }
+
+  function forceJustified(board, circuit, item) {
+    const live = circuit && circuit.level ? circuit : wrapCircuit(circuit || {}, []);
+    const dev = P.deviceAt(board, item.x, item.y);
+    if (!dev) return false;
+    const wanted = P.deviceIsActive({ invert: !!dev.invert, inputs: ["_assume"] }, () => 1);
+    const actual = P.deviceIsActive(dev, (src) => live.level(src, item.t));
+    return actual === wanted;
+  }
+
+  function uniqueForces(next, existing) {
+    const have = new Set((existing || []).map((item) => Number(item.t) + "," + item.x + "," + item.y));
+    return (next || []).filter((item) => {
+      const key = Number(item.t) + "," + item.x + "," + item.y;
+      if (have.has(key)) return false;
+      have.add(key);
+      return true;
+    });
+  }
+
+  function bounceRetry(board, hypSeeds, opts, forceActive, packed, finished) {
+    if (packed.ok || (opts && opts.noBounceRetry)) return packed;
+    const extra = uniqueForces(collectDoorBounces(board, finished), forceActive);
+    if (!extra.length) return packed;
+    const retryOpts = Object.assign({}, opts, { noBounceRetry: true });
+    const retry = realize(board, hypSeeds, Object.assign({}, retryOpts, { forceActive: (forceActive || []).concat(extra) }));
+    if (!retry.ok) return packed;
+    const live = retry.world && retry.world.circuit;
+    const keep = extra.filter((item) => forceJustified(board, live, item));
+    if (keep.length === extra.length) return retry;
+    if (!keep.length) return packed;
+    const retry2 = realize(board, hypSeeds, Object.assign({}, retryOpts, { forceActive: (forceActive || []).concat(keep) }));
+    if (!retry2.ok) return packed;
+    const live2 = retry2.world && retry2.world.circuit;
+    if (keep.every((item) => forceJustified(board, live2, item))) return retry2;
+    return packed;
+  }
+
   function realize(board, hypSeeds, opts) {
     P.indexBoard(board);
     hypSeeds = hypSeeds || [];
@@ -613,6 +826,7 @@
     let collisionTable = new Map();
     let finished = [];
     let stable = false;
+    const kills = new Set();
 
     for (let iter = 0; iter < 40; iter++) {
       const queue = seeds.map((s) =>
@@ -638,7 +852,7 @@
       let guard = 0;
 
       while (queue.length && guard++ < 80) {
-        const ball = traceBall(board, queue.shift(), collisionTable, circuit);
+        const ball = traceBall(board, queue.shift(), collisionTable, circuit, kills);
         finished.push(ball);
         if (!ball.spawn) continue;
 
@@ -685,8 +899,15 @@
         return failWorld(board, finished, hypSeeds, meet.table, circuit, "overflow", true);
       }
       const nextCircuit = buildCircuit(board, finished, forceActive);
+      const extraKills = detectGrandfatherKills(board, finished, occ, nextCircuit, forceActive, kills);
+      extraKills.forEach((key) => kills.add(key));
       const originsChanged = refreshOrigins(finished, hypSeeds, origins);
-      if (!originsChanged && sameTable(collisionTable, meet.table) && circuit.sig() === nextCircuit.sig()) {
+      if (
+        !originsChanged &&
+        !extraKills.length &&
+        sameTable(collisionTable, meet.table) &&
+        circuit.sig() === nextCircuit.sig()
+      ) {
         stable = true;
         collisionTable = meet.table;
         circuit = nextCircuit;
@@ -697,10 +918,56 @@
     }
 
     if (!stable) {
-      return failWorld(board, finished, hypSeeds, collisionTable, circuit, "oscillation", true);
+      return bounceRetry(
+        board,
+        hypSeeds,
+        opts,
+        forceActive,
+        failWorld(board, finished, hypSeeds, collisionTable, circuit, "oscillation", true),
+        finished
+      );
     }
 
-    return validate(board, finished, hypSeeds, collisionTable, circuit);
+    return bounceRetry(
+      board,
+      hypSeeds,
+      opts,
+      forceActive,
+      validate(board, finished, hypSeeds, collisionTable, circuit),
+      finished
+    );
+  }
+
+  const DIR_NAME = { E: "东", S: "南", W: "西", N: "北" };
+
+  function assumptionText(item) {
+    const where = "t=" + item.t + " · (" + item.x + "," + item.y + ")";
+    if (item.kind === "active") return where + " · 方块被驱动";
+    let line = where + " · 小球向" + (DIR_NAME[item.dir] || item.dir);
+    if (item.role === "jinn") line += " · 时间精灵";
+    else if (item.role === "return") line += " · 返回的自己";
+    return line;
+  }
+
+  function historyAssumptions(history) {
+    if (!history) return [];
+    const seeds = history.hypSeeds || [];
+    const justified = history.justified || [];
+    return seeds.map((seed, i) => {
+      const role = justified[i] && justified[i].role;
+      const item = {
+        id: "H" + i,
+        kind: "ball",
+        t: seed.t,
+        x: seed.x,
+        y: seed.y,
+        dir: seed.dir,
+        portalId: seed.portalId,
+        role: role || "hyp",
+      };
+      item.text = assumptionText(item);
+      return item;
+    });
   }
 
   function packHistory(board, finished, hypSeeds, collisionTable, circuit) {
@@ -773,7 +1040,7 @@
       (w) => w.kind !== "jinn" && w.end === "linked" && w.jumps.some((jump) => jump.to && jump.to.restore)
     );
     const hit = scored[0] ? scored[0].points[scored[0].points.length - 1] : null;
-    return {
+    const packed = {
       jinnCount: (groups || []).filter((g) => g.kind === "jinn").length,
       collisions: collisionTable.size,
       targetT: hit ? hit.t : null,
@@ -781,9 +1048,18 @@
       worldlines,
       groups,
       justified,
+      hypSeeds: (hypSeeds || []).map((seed) => ({
+        portalId: seed.portalId,
+        t: seed.t,
+        x: seed.x,
+        y: seed.y,
+        dir: seed.dir,
+      })),
       circuit: circuit && circuit.levels ? circuit.levels : {},
       world: { finished, circuit },
     };
+    packed.assumptions = historyAssumptions(packed);
+    return packed;
   }
 
   function failWorld(board, finished, hypSeeds, collisionTable, circuit, reason, paradox) {
@@ -864,16 +1140,17 @@
     let jinnSerial = 0;
     for (const ids of buckets.values()) {
       const members = ids.map((id) => byId.get(id));
-      const closed = ids.some((id) => {
-        let cur = id;
-        const seen = new Set();
-        while (cur && !seen.has(cur)) {
-          seen.add(cur);
-          const line = byId.get(cur);
-          cur = line ? line.successor : null;
-        }
-        return !!(cur && ids.includes(cur));
-      });
+      const closed =
+        ids.some((id) => {
+          let cur = id;
+          const seen = new Set();
+          while (cur && !seen.has(cur)) {
+            seen.add(cur);
+            const line = byId.get(cur);
+            cur = line ? line.successor : null;
+          }
+          return !!(cur && ids.includes(cur));
+        });
       const hasLaunch = members.some(
         (line) =>
           !line.jinnBall &&
@@ -982,9 +1259,21 @@
     const forced = new Set();
     if (finished) {
       for (const ball of finished) {
-        if (ball.spawn && ball.spawn.kind === "time") {
-          forced.add(exitKey(ball.spawn.exit.portalId, ball.spawn.exit.t, ball.spawn.exit.dir));
-        }
+        if (!ball.spawn || ball.spawn.kind !== "time") continue;
+        const exit = ball.spawn.exit;
+        const child = finished.find((other) => {
+          const first = ((other && other.path) || []).find((q) => !q.jump);
+          return !!(
+            first &&
+            exit &&
+            first.t === exit.t &&
+            first.x === exit.x &&
+            first.y === exit.y &&
+            first.dir === exit.dir
+          );
+        });
+        if (child && child.end === "grandfather") continue;
+        forced.add(exitKey(exit.portalId, exit.t, exit.dir));
       }
     }
 
@@ -1042,32 +1331,41 @@
     );
   }
 
-  function assumptionInputs(assumptions) {
+  function assumptionInputs(assumptions, board) {
     const hypSeeds = [];
     const forceActive = [];
+    const extraOccupants = [];
     (assumptions || []).forEach((item, i) => {
       if (item.kind === "ball") {
-        hypSeeds.push({
+        const seed = {
           portalId: "assume:" + (item.id || i),
           t: Number(item.t),
           x: Number(item.x),
           y: Number(item.y),
           dir: item.dir,
           assumed: true,
+        };
+        extraOccupants.push({
+          id: item.id || "assume" + i,
+          t: seed.t,
+          x: seed.x,
+          y: seed.y,
+          dir: seed.dir,
         });
+        if (!board || P.timePortalAt(board, seed.x, seed.y)) hypSeeds.push(seed);
       } else if (item.kind === "active") {
         forceActive.push({ t: Number(item.t), x: Number(item.x), y: Number(item.y) });
       }
     });
-    return { hypSeeds, forceActive };
+    return { hypSeeds, forceActive, extraOccupants };
   }
 
   function realizeAssumed(board, assumptions) {
-    const { hypSeeds, forceActive } = assumptionInputs(assumptions);
-    const naive = realize(board, [], { forceActive });
+    const { hypSeeds, forceActive, extraOccupants } = assumptionInputs(assumptions, board);
+    const naive = realize(board, [], { forceActive, extraOccupants });
     const needed = hypSeeds.filter((seed) => !historyHasPose(naive, seed.t, seed.x, seed.y, seed.dir));
     if (!needed.length) return naive;
-    return realize(board, needed, { forceActive });
+    return realize(board, needed, { forceActive, extraOccupants });
   }
 
   function solveAssumed(board, assumptions, options) {
@@ -1157,10 +1455,64 @@
   function visualPoints(line) {
     const out = [];
     for (const q of line.points) {
-      if (out.length && out[out.length - 1].t === q.t) out[out.length - 1] = q;
-      else out.push(q);
+      if (out.length && out[out.length - 1].t === q.t) {
+        const prev = out[out.length - 1];
+        if (prev.x === q.x && prev.y === q.y) out[out.length - 1] = q;
+        else out.push(q);
+      } else {
+        out.push(q);
+      }
     }
     return out;
+  }
+
+  function spaceJumpAt(line, t) {
+    let best = null;
+    let bestDist = Infinity;
+    (line.jumps || []).forEach((jump) => {
+      if (jump.kind !== "space" || !jump.to) return;
+      if (t < jump.t - VISUAL_PAD || t > jump.t + VISUAL_PAD) return;
+      const dist = Math.abs(t - jump.t);
+      if (dist < bestDist) {
+        best = jump;
+        bestDist = dist;
+      }
+    });
+    return best;
+  }
+
+  function spaceWarpPose(jump, t) {
+    const T = jump.t;
+    const din = P.DIRS[jump.dir] || { dx: 0, dy: 0 };
+    const dout = P.DIRS[(jump.to && jump.to.dir) || jump.dir] || din;
+    if (t < T) {
+      const u = clamp01((t - (T - VISUAL_PAD)) / VISUAL_PAD);
+      const x0 = jump.x - VISUAL_PAD * din.dx;
+      const y0 = jump.y - VISUAL_PAD * din.dy;
+      return {
+        x: x0 + (jump.x - x0) * u,
+        y: y0 + (jump.y - y0) * u,
+        dir: jump.dir,
+        alpha: 1 - u,
+      };
+    }
+    if (t > T) {
+      const u = clamp01((t - T) / VISUAL_PAD);
+      const x1 = jump.to.x + VISUAL_PAD * dout.dx;
+      const y1 = jump.to.y + VISUAL_PAD * dout.dy;
+      return {
+        x: jump.to.x + (x1 - jump.to.x) * u,
+        y: jump.to.y + (y1 - jump.to.y) * u,
+        dir: jump.to.dir || jump.dir,
+        alpha: u,
+      };
+    }
+    return {
+      x: jump.to.x,
+      y: jump.to.y,
+      dir: jump.to.dir || jump.dir,
+      alpha: 0,
+    };
   }
 
   const REPULSE_RADIUS = 0.5;
@@ -1183,6 +1535,7 @@
     for (let i = 0; i < points.length - 1; i++) {
       const a = points[i];
       const b = points[i + 1];
+      if (a.t === b.t) continue;
       if (a.t <= t && b.t >= t) {
         const span = Math.max(0.0001, b.t - a.t);
         const u = (t - a.t) / span;
@@ -1297,6 +1650,19 @@
 
   function sampleVisualTimeline(line, t, history) {
     if (!visualAlive(line, t) || !line.points.length) return null;
+    const warp = spaceJumpAt(line, t);
+    if (warp) {
+      const pose = spaceWarpPose(warp, t);
+      if (!pose || pose.alpha <= 0.01) return null;
+      return {
+        id: line.id,
+        kind: line.kind,
+        x: pose.x,
+        y: pose.y,
+        dir: pose.dir,
+        alpha: pose.alpha * visualAlpha(line, t),
+      };
+    }
     const pose = poseOnLine(line, t, history);
     if (!pose) return null;
     return {
@@ -1428,10 +1794,13 @@
 
   root.Solver = {
     solve,
+    solveAdvanced: solve,
     realize,
     packHistory,
     realizeAssumed,
     solveAssumed,
+    assumptionText,
+    historyAssumptions,
     sampleHistory,
     sampleVisualHistory,
     sampleVisualTimeline,

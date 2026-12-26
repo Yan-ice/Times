@@ -20,12 +20,15 @@
   const groupStatus = document.getElementById("groupStatus");
   const circuitList = document.getElementById("circuitList");
   const circuitStatus = document.getElementById("circuitStatus");
+  const assumeList = document.getElementById("assumeList");
+  const assumeStatus = document.getElementById("assumeStatus");
 
-  const tableCtx = tableCanvas.getContext("2d");
-  const spaceCtx = spaceCanvas.getContext("2d");
+  const tableCtx = tableCanvas ? tableCanvas.getContext("2d") : null;
+  const spaceCtx = spaceCanvas ? spaceCanvas.getContext("2d") : null;
 
   const state = {
-    sceneId: "basics",
+    scene: null,
+    sceneId: "",
     board: null,
     result: null,
     historyIndex: 0,
@@ -43,34 +46,66 @@
   const WARP_RATE_MAX = 32;
   const WARP_RATE_ACCEL = 32;
   const WARP_MIN_SECONDS = 1;
+  const WARP_OVERLAY_MAX = 0.40;
+  const WARP_OVERLAY_FADE = 0.3;
 
   function currentHistory() {
     return state.result && state.result.histories[state.historyIndex];
   }
 
-  function loadScene(id) {
-    const preset = Boards.PRESETS.find((p) => p.id === id) || Boards.PRESETS[0];
-    if (!preset) {
-      solveStatus.textContent = "还没有加载到场景配置。";
-      solveStatus.className = "status-bad";
-      return;
-    }
-    state.sceneId = preset.id;
-    state.board = preset.build();
-    if (preset.jinnDefault != null) jinnToggle.checked = !!preset.jinnDefault;
-    state.time = state.board.tMin;
+  function setScene(scene) {
+    state.scene = scene || null;
+    state.sceneId = scene && scene.id ? scene.id : "";
+    state.result = null;
     state.historyIndex = 0;
     state.playing = false;
     state.playMode = "clock";
-    state.followId = firstBallId();
     state.followDone = false;
     state.followT = 0;
     state.warp = null;
-    playBtn.textContent = "播放";
-    followBtn.textContent = "跟随播放";
+    if (playBtn) playBtn.textContent = "播放";
+    if (followBtn) followBtn.textContent = "跟随播放";
+    if (!scene) {
+      state.board = null;
+      if (solveStatus) {
+        solveStatus.textContent = "还没有打开文件。";
+        solveStatus.className = "status-bad";
+      }
+      if (boardBrief) boardBrief.textContent = "";
+      renderHistories();
+      renderAssumptions();
+      renderGroups();
+      renderTimelines();
+      return;
+    }
+    try {
+      const exported = window.EditorCore ? window.EditorCore.exportScene(scene) : scene;
+      state.board = Boards.compileScene(exported, { loose: true });
+    } catch (err) {
+      state.board = null;
+      if (solveStatus) {
+        solveStatus.textContent = String(err && err.message ? err.message : err);
+        solveStatus.className = "status-bad";
+      }
+      if (boardBrief) boardBrief.textContent = scene.brief || "";
+      renderHistories();
+      renderAssumptions();
+      renderGroups();
+      renderTimelines();
+      return;
+    }
+    if (jinnToggle && scene.jinnDefault != null) jinnToggle.checked = !!scene.jinnDefault;
+    state.time = state.board.tMin;
+    state.followId = firstBallId();
     solve();
-    renderScenes();
     renderPortalControls();
+  }
+
+  function pause() {
+    state.playing = false;
+    state.playMode = "clock";
+    state.warp = null;
+    if (typeof syncTransportButtons === "function") syncTransportButtons();
   }
 
   function solve() {
@@ -83,7 +118,7 @@
     solveStatus.className = "";
     const t0 = performance.now();
     state.result = Solver.solve(state.board, {
-      allowJinn: jinnToggle.checked,
+      allowJinn: !!(jinnToggle && jinnToggle.checked),
       maxHistories: 24,
       maxSeeds: 2,
       maxRealizations: 2500,
@@ -101,26 +136,16 @@
     boardBrief.textContent = state.board.brief;
     resetFollowLock();
     renderHistories();
+    renderAssumptions();
     renderGroups();
     renderTimelines();
     draw();
   }
 
-  function renderScenes() {
-    sceneList.innerHTML = "";
-    Boards.PRESETS.forEach((preset) => {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.textContent = preset.name;
-      btn.className = preset.id === state.sceneId ? "active" : "";
-      btn.addEventListener("click", () => loadScene(preset.id));
-      sceneList.appendChild(btn);
-    });
-  }
-
   function renderHistories() {
+    if (!historyList) return;
     historyList.innerHTML = "";
-    if (!state.result.histories.length) {
+    if (!state.result || !state.result.histories || !state.result.histories.length) {
       const empty = document.createElement("p");
       empty.textContent = jinnToggle.checked
         ? "即使允许时间精灵，这张桌子仍没有闭环解。"
@@ -151,6 +176,7 @@
           state.followDone = false;
         }
         renderHistories();
+        renderAssumptions();
         renderGroups();
         renderTimelines();
         draw();
@@ -159,8 +185,37 @@
     });
   }
 
+  function renderAssumptions() {
+    if (!assumeList) return;
+    assumeList.innerHTML = "";
+    const history = currentHistory();
+    const rows = (history && (history.assumptions || (window.Solver.historyAssumptions && window.Solver.historyAssumptions(history)))) || [];
+    if (assumeStatus) {
+      if (!history) {
+        assumeStatus.textContent = "还没有自洽历史。";
+      } else if (!rows.length) {
+        assumeStatus.textContent = "这条历史没有用到额外假定。";
+      } else {
+        assumeStatus.textContent = "高级求解用到 " + rows.length + " 条假定。";
+      }
+    }
+    if (!rows.length) {
+      const empty = document.createElement("li");
+      empty.textContent = history ? "没有假定。" : "—";
+      assumeList.appendChild(empty);
+      return;
+    }
+    rows.forEach((item) => {
+      const li = document.createElement("li");
+      li.textContent = item.text || window.Solver.assumptionText(item);
+      assumeList.appendChild(li);
+    });
+  }
+
   function renderPortalControls() {
+    if (!portalControls) return;
     portalControls.innerHTML = "";
+    if (!state.board) return;
     const seen = new Set();
     state.board.timePortals.forEach((portal) => {
       if (seen.has(portal.id)) return;
@@ -172,13 +227,13 @@
       input.type = "number";
       input.value = portal.dt;
       input.addEventListener("change", () => {
-        portal.dt = Number(input.value) || 0;
-        const inst = (state.board.instances || []).find((item) => item.id === portal.id);
+        const dt = Number(input.value) || 0;
+        const inst = ((state.scene && state.scene.instances) || []).find((item) => item.id === portal.id);
         if (inst) {
           inst.meta = inst.meta || {};
-          inst.meta.dt = portal.facing === "W" || portal.facing === "N" ? -portal.dt : portal.dt;
+          inst.meta.dt = portal.facing === "W" || portal.facing === "N" ? -dt : dt;
         }
-        solve();
+        setScene(state.scene);
       });
       label.appendChild(input);
       portalControls.appendChild(label);
@@ -248,7 +303,7 @@
         "<strong>" +
         ctrl.id +
         "</strong><span>" +
-        (ctrl.type === "switch" ? "开关" : "触发器 n=" + ctrl.n) +
+        (ctrl.type === "switch" ? "开关" : "触发器 · " + (ctrl.n || 1) + " 拍") +
         " · 输出 " +
         (level ? "高电平 / 失效" : "低电平 / 激活") +
         "</span>";
@@ -460,6 +515,35 @@
     return warp.enterT + traveled;
   }
 
+  function warpRate(warp, elapsed) {
+    if (!warp) return 0;
+    const e = Math.max(0, Math.min(warp.duration, elapsed == null ? warp.elapsed : elapsed));
+    const t1 = warp.tAccel;
+    const t2 = warp.tAccel + warp.tCruise;
+    if (e <= t1) return warp.accel * e;
+    if (e <= t2) return warp.peak;
+    return Math.max(0, warp.peak - warp.accel * (e - t2));
+  }
+
+  function warpOverlayUnit(warp) {
+    if (!warp) return 0;
+    const p = Math.max(0, Math.min(1, warp.progress == null ? 0 : warp.progress));
+    const fade = WARP_OVERLAY_FADE;
+    if (p < fade) {
+      const u = fade <= 1e-9 ? 1 : p / fade;
+      return u * u * (3 - 2 * u);
+    }
+    if (p > 1 - fade) {
+      const u = fade <= 1e-9 ? 0 : (1 - p) / fade;
+      return u * u * (3 - 2 * u);
+    }
+    return 1;
+  }
+
+  function warpOverlayAlpha(warp) {
+    return WARP_OVERLAY_MAX * warpOverlayUnit(warp);
+  }
+
   function warpCrossBall(history) {
     const warp = state.warp;
     if (!history || !warp) return null;
@@ -512,6 +596,12 @@
       ctx.fillStyle = portal.dt < 0 ? "#6fd3d0" : "#e2b15a";
       ctx.font = "10px sans-serif";
       ctx.fillText((portal.dt > 0 ? "+" : "") + portal.dt, ox + portal.x * size + 6, oy + (portal.y + 1) * size - 8);
+    });
+    (board.controllers || []).forEach((ctrl) => {
+      if (ctrl.type !== "trigger") return;
+      ctx.fillStyle = "#c59bff";
+      ctx.font = "10px sans-serif";
+      ctx.fillText(String(ctrl.n || 1), ox + ctrl.x * size + 6, oy + (ctrl.y + 1) * size - 8);
     });
 
     for (let y = 0; y < board.h; y++) {
@@ -587,6 +677,14 @@
       const radiusScale = stacked.length > 1 ? Math.max(0.42, 1 - rank * 0.32) : 1;
       drawBall(ball, radiusScale);
     });
+    const veil = warpOverlayAlpha(state.warp);
+    if (veil > 0.001) {
+      ctx.save();
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = "rgba(0,0,0," + veil + ")";
+      ctx.fillRect(0, 0, w, h);
+      ctx.restore();
+    }
     if (crossBall) drawBall(crossBall, 1);
   }
 
@@ -685,7 +783,7 @@
 
   function renderFollowStatus() {
     if (state.playMode !== "follow") {
-      followStatus.textContent = "时钟播放沿全局时间前进。小球的位置和淡入淡出都跟随当前 t；t 倒带时，运动和淡入淡出也会倒带。跟随播放从 t=0 锁定时间线 0。进入时间门时先暂停正常播放，再按代码里的加速度和最大速度平滑拨 t，并拨到出门时刻再加 0.5 拍。临时小球只做穿门动画，按这段时长减速进门、加速出门；旅行较长时会停在传送门上。空间门只换位置。靶会把时间拨到 t=0.50，并让小球复原到自己的初始位置。";
+      followStatus.textContent = "时钟播放沿全局时间前进。小球的位置和淡入淡出都跟随当前 t；t 倒带时，运动和淡入淡出也会倒带。跟随播放从 t=0 锁定时间线 0。进入时间门时先暂停正常播放，再按代码里的加速度和最大速度平滑拨 t，并拨到出门时刻再加 0.5 拍。临时小球只做穿门动画，按这段时长减速进门、加速出门；旅行较长时会停在传送门上。过空间门时，靠近的 0.5 拍淡出到门心，瞬移到另一扇门心，再 0.5 拍淡入。靶会把时间拨到 t=0.50，并让小球复原到自己的初始位置。";
       return;
     }
     const seg = followSegment(state.followId);
@@ -881,7 +979,7 @@
   }
 
   function draw() {
-    if (!state.board) return;
+    if (!state.board || !tableCtx) return;
     timeLabel.textContent = state.time.toFixed(2);
     const span = state.board.tMax - state.board.tMin;
     timeSlider.value = String(Math.round(((state.time - state.board.tMin) / span) * 1000));
@@ -967,26 +1065,18 @@
     syncTransportButtons();
     draw();
   });
-  jinnToggle.addEventListener("change", solve);
-  resolveBtn.addEventListener("click", solve);
-
-  solveStatus.textContent = "正在加载场景配置…";
-  Boards.loadScenes("scenes")
-    .then(() => {
-      const preview = new URLSearchParams(location.search).get("preview");
-      const previewText = preview ? sessionStorage.getItem("chronoportals.previewScene") : null;
-      if (previewText) {
-        const scene = JSON.parse(previewText);
-        Boards.installScenes([scene].concat(Boards.SCENES.filter((item) => item.id !== scene.id)));
-        loadScene(scene.id);
-      } else {
-        loadScene("basics");
-      }
-      requestAnimationFrame(tick);
-    })
-    .catch((err) => {
-      solveStatus.textContent = "场景配置加载失败。请用本地静态服务打开本页，并确认 scenes/manifest.json 可读。";
-      solveStatus.className = "status-bad";
-      boardBrief.textContent = String(err && err.message ? err.message : err);
+  if (jinnToggle) {
+    jinnToggle.addEventListener("change", () => {
+      if (state.scene) state.scene.jinnDefault = !!jinnToggle.checked;
+      solve();
     });
+  }
+  if (resolveBtn) resolveBtn.addEventListener("click", solve);
+
+  window.SolverView = {
+    setScene,
+    pause,
+    currentScene: () => state.scene,
+  };
+  requestAnimationFrame(tick);
 })();

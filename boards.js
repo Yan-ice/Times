@@ -66,7 +66,7 @@
       if (inst.type === "mirror") cell.kind = inst.facing;
       if (inst.type === "switch" || inst.type === "trigger") {
         cell.initial = inst.meta.initial || 0;
-        if (inst.type === "trigger") cell.n = inst.meta.n || 1;
+        if (inst.type === "trigger") cell.n = C.triggerN(inst.meta && inst.meta.n);
       }
       P.setCell(board, inst.x, inst.y, cell);
 

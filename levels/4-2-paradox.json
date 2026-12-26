@@ -1,0 +1,159 @@
+{
+  "id": "4-2-paradox",
+  "name": "祖父悖论",
+  "w": 9,
+  "h": 9,
+  "tMin": -20,
+  "tMax": 24,
+  "maxTrips": 6,
+  "instances": [
+    {
+      "id": "L",
+      "type": "ball",
+      "x": 1,
+      "y": 4,
+      "facing": "E"
+    },
+    {
+      "id": "G",
+      "type": "target",
+      "x": 4,
+      "y": 1,
+      "facing": "E"
+    },
+    {
+      "id": "T",
+      "type": "time",
+      "x": 6,
+      "y": 4,
+      "facing": "E",
+      "meta": {
+        "dt": -12
+      }
+    },
+    {
+      "id": "M1",
+      "type": "mirror",
+      "x": 7,
+      "y": 4,
+      "facing": "backslash"
+    },
+    {
+      "id": "M2",
+      "type": "mirror",
+      "x": 7,
+      "y": 7,
+      "facing": "slash"
+    },
+    {
+      "id": "M3",
+      "type": "mirror",
+      "x": 4,
+      "y": 7,
+      "facing": "backslash"
+    },
+    {
+      "id": "A",
+      "type": "wall",
+      "x": 4,
+      "y": 2,
+      "facing": "S"
+    },
+    {
+      "id": "A2",
+      "type": "wall",
+      "x": 2,
+      "y": 4,
+      "facing": "E"
+    },
+    {
+      "id": "W",
+      "type": "switch",
+      "x": 7,
+      "y": 5,
+      "facing": "E",
+      "meta": {
+        "targets": [
+          "A",
+          "A2"
+        ],
+        "initial": 0
+      }
+    },
+    {
+      "id": "M",
+      "type": "mirror",
+      "x": 7,
+      "y": 6,
+      "facing": "slash"
+    },
+    {
+      "id": "M4",
+      "type": "mirror",
+      "x": 4,
+      "y": 6,
+      "facing": "backslash"
+    },
+    {
+      "id": "A3",
+      "type": "wall",
+      "x": 3,
+      "y": 2,
+      "facing": "S"
+    },
+    {
+      "id": "A4",
+      "type": "wall",
+      "x": 0,
+      "y": 2,
+      "facing": "S"
+    },
+    {
+      "id": "A5",
+      "type": "wall",
+      "x": 1,
+      "y": 2,
+      "facing": "S"
+    },
+    {
+      "id": "A6",
+      "type": "wall",
+      "x": 2,
+      "y": 2,
+      "facing": "S"
+    },
+    {
+      "id": "A7",
+      "type": "wall",
+      "x": 5,
+      "y": 2,
+      "facing": "S"
+    },
+    {
+      "id": "A8",
+      "type": "wall",
+      "x": 6,
+      "y": 2,
+      "facing": "S"
+    },
+    {
+      "id": "A9",
+      "type": "wall",
+      "x": 7,
+      "y": 2,
+      "facing": "S"
+    },
+    {
+      "id": "A10",
+      "type": "wall",
+      "x": 8,
+      "y": 2,
+      "facing": "N"
+    }
+  ],
+  "jinnDefault": false,
+  "removed": [
+    "M4",
+    "M"
+  ]
+}

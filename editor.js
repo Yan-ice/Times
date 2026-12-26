@@ -7,6 +7,11 @@
   const fileInput = document.getElementById("fileInput");
   const editorStatus = document.getElementById("editorStatus");
   const validateStatus = document.getElementById("validateStatus");
+  const assumeStatus = document.getElementById("editAssumeStatus");
+  const workshopAssumeList = document.getElementById("workshopAssumeList");
+  const editModeBtn = document.getElementById("editModeBtn");
+  const solveModeBtn = document.getElementById("solveModeBtn");
+  const editorSub = document.getElementById("editorSub");
   const sceneForm = document.getElementById("sceneForm");
   const instanceForm = document.getElementById("instanceForm");
   const metaFields = document.getElementById("metaFields");
@@ -18,6 +23,10 @@
   const putBackBtn = document.getElementById("putBackBtn");
 
   const editorFile = document.getElementById("editorFile");
+  const saveBtn = document.getElementById("saveBtn");
+  const SUB_EDIT = "打开哪份 JSON，保存就写回哪份。编辑和求解对着同一份文件。";
+  const SUB_SOLVE = "对当前这份文件做高级求解。历史、假定和时间轴都针对这一桌。";
+
   const state = {
     scene: Core.emptyScene(),
     selectedId: null,
@@ -27,6 +36,7 @@
     fileName: "untitled.json",
     sourcePath: "",
     fileHandle: null,
+    mode: "edit",
   };
 
   function setStatus(text, kind) {
@@ -105,6 +115,11 @@
         ctx.font = "11px sans-serif";
         ctx.fillText((inst.meta.dt > 0 ? "+" : "") + inst.meta.dt, x + 6, y + m.size - 8);
       }
+      if (inst.type === "trigger") {
+        ctx.fillStyle = "#c59bff";
+        ctx.font = "11px sans-serif";
+        ctx.fillText(String(inst.meta.n || 1), x + 6, y + m.size - 8);
+      }
       if (Core.isRemoved(state.scene, inst.id)) {
         ctx.strokeStyle = "#e2b15a";
         ctx.setLineDash([4, 3]);
@@ -177,6 +192,7 @@
     const check = Core.validate(state.scene);
     validateStatus.textContent = check.ok ? check.message : check.error;
     validateStatus.className = check.ok ? "status-ok" : "status-bad";
+    renderAssumptions(check);
     takeOffBtn.disabled = !inst || inst.type === "ball" || inst.type === "launcher" || Core.isRemoved(state.scene, inst.id);
     putBackBtn.disabled = !inst || !Core.isRemoved(state.scene, inst.id);
     selectBtn.classList.toggle("active", state.tool === "select");
@@ -184,6 +200,33 @@
       btn.classList.toggle("active", btn.dataset.type === state.tool);
     });
     draw();
+  }
+
+  function renderAssumptions(check) {
+    if (!workshopAssumeList) return;
+    workshopAssumeList.innerHTML = "";
+    const rows = (check && check.ok && check.assumptions) || [];
+    if (assumeStatus) {
+      if (!check || !check.ok) {
+        assumeStatus.textContent = "场景尚未通过高级求解，没有可列出的假定。";
+      } else if (!rows.length) {
+        assumeStatus.textContent = "这条自洽历史没有用到额外假定。";
+      } else {
+        assumeStatus.textContent = "高级求解用到 " + rows.length + " 条假定。闯关时需要玩家给出同样的假定。";
+      }
+    }
+    if (!check || !check.ok || !rows.length) {
+      const empty = document.createElement("li");
+      empty.className = "assume-empty";
+      empty.textContent = !check || !check.ok ? "—" : "没有假定。";
+      workshopAssumeList.appendChild(empty);
+      return;
+    }
+    rows.forEach((item) => {
+      const li = document.createElement("li");
+      li.textContent = item.text || (window.Solver && window.Solver.assumptionText(item)) || "";
+      workshopAssumeList.appendChild(li);
+    });
   }
 
   function renderMetaFields(inst) {
@@ -209,10 +252,10 @@
       }));
     }
     if (inst.type === "trigger") {
-      metaFields.appendChild(numberField("n", inst.meta.n, (value) => {
+      metaFields.appendChild(numberField("持续时长（拍）", inst.meta.n, (value) => {
         Core.updateInstance(state.scene, inst.id, { meta: { n: value } });
         refreshInspector();
-      }));
+      }, { min: 1, step: 1, integer: true }));
     }
     if (inst.type === "space") {
       const label = document.createElement("label");
@@ -266,13 +309,24 @@
     }
   }
 
-  function numberField(name, value, onChange) {
+  function numberField(name, value, onChange, opts) {
+    opts = opts || {};
     const label = document.createElement("label");
     label.textContent = name;
     const input = document.createElement("input");
     input.type = "number";
+    if (opts.min != null) input.min = String(opts.min);
+    if (opts.max != null) input.max = String(opts.max);
+    if (opts.step != null) input.step = String(opts.step);
     input.value = value;
-    input.addEventListener("change", () => onChange(Number(input.value) || 0));
+    input.addEventListener("change", () => {
+      let next = Number(input.value);
+      if (!Number.isFinite(next)) next = opts.min != null ? Number(opts.min) : 0;
+      if (opts.integer) next = Math.round(next);
+      if (opts.min != null && next < Number(opts.min)) next = Number(opts.min);
+      if (opts.max != null && next > Number(opts.max)) next = Number(opts.max);
+      onChange(next);
+    });
     label.appendChild(input);
     return label;
   }
@@ -287,6 +341,39 @@
 
   function updateFileLabel() {
     if (editorFile) editorFile.textContent = currentFileLabel();
+    if (builtinSelect && state.sourcePath) {
+      const match = Array.from(builtinSelect.options).some((opt) => opt.value === state.sourcePath);
+      if (match) builtinSelect.value = state.sourcePath;
+    }
+    if (saveBtn) {
+      saveBtn.title = isProjectScenePath(state.sourcePath)
+        ? "写回 " + state.sourcePath
+        : "保存当前场景";
+    }
+  }
+
+  function syncModeUrl() {
+    const q = new URLSearchParams();
+    if (state.mode === "solve") q.set("mode", "solve");
+    if (state.sourcePath) q.set("file", state.sourcePath);
+    const next = q.toString() ? "?" + q.toString() : location.pathname;
+    history.replaceState(null, "", next);
+  }
+
+  function setMode(mode) {
+    state.mode = mode === "solve" ? "solve" : "edit";
+    document.body.classList.toggle("mode-edit", state.mode === "edit");
+    document.body.classList.toggle("mode-solve", state.mode === "solve");
+    if (editModeBtn) editModeBtn.classList.toggle("active", state.mode === "edit");
+    if (solveModeBtn) solveModeBtn.classList.toggle("active", state.mode === "solve");
+    if (editorSub) editorSub.textContent = state.mode === "solve" ? SUB_SOLVE : SUB_EDIT;
+    if (state.mode === "solve") {
+      if (window.SolverView) window.SolverView.setScene(state.scene);
+    } else if (window.SolverView) {
+      window.SolverView.pause();
+      refreshInspector();
+    }
+    syncModeUrl();
   }
 
   function loadScene(scene, fileName, message, extra) {
@@ -300,6 +387,8 @@
     updateFileLabel();
     setStatus(message || "已加载 " + state.scene.name);
     refreshInspector();
+    if (state.mode === "solve" && window.SolverView) window.SolverView.setScene(state.scene);
+    syncModeUrl();
   }
 
   function downloadScene(text) {
@@ -324,13 +413,28 @@
   }
 
   async function putProjectFile(path, text) {
-    if (!isProjectScenePath(path)) return false;
-    const res = await fetch(path, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: text,
-    });
-    return res.ok;
+    if (!isProjectScenePath(path)) throw new Error("只能写回 levels/ 或 scenes/ 里的 JSON");
+    let res;
+    try {
+      res = await fetch(path, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: text,
+      });
+    } catch (err) {
+      throw new Error("无法写回 " + path + "：" + (err && err.message ? err.message : err));
+    }
+    if (res.status === 204 || res.ok) return;
+    if (res.status === 501 || res.status === 405) {
+      throw new Error("当前服务不能写回文件。请停掉 python -m http.server，改用 python serve.py");
+    }
+    throw new Error("写回 " + path + " 失败（HTTP " + res.status + "）");
+  }
+
+  function detectPutSupport() {
+    return fetch("levels/1-1-shot.json", { method: "PUT", body: "" })
+      .then((res) => res.status !== 501 && res.status !== 405)
+      .catch(() => false);
   }
 
   async function pickSaveHandle(suggestedName) {
@@ -349,27 +453,32 @@
       setStatus("已写回 " + label, "status-ok");
       return;
     }
-    if (!saveAs && state.sourcePath && (await putProjectFile(state.sourcePath, text))) {
+    if (!saveAs && isProjectScenePath(state.sourcePath)) {
+      await putProjectFile(state.sourcePath, text);
       setStatus("已写回 " + state.sourcePath, "status-ok");
       return;
     }
-    if (window.showSaveFilePicker) {
-      try {
-        const handle = await pickSaveHandle(state.fileName);
-        await writeToHandle(handle, text);
-        state.fileHandle = handle;
-        state.fileName = handle.name;
-        if (!isProjectScenePath(state.sourcePath)) state.sourcePath = handle.name;
-        updateFileLabel();
-        setStatus("已保存 " + handle.name, "status-ok");
-        return;
-      } catch (err) {
-        if (err && err.name === "AbortError") return;
-        throw err;
+    if (saveAs || !state.sourcePath) {
+      if (window.showSaveFilePicker) {
+        try {
+          const handle = await pickSaveHandle(state.fileName);
+          await writeToHandle(handle, text);
+          state.fileHandle = handle;
+          state.fileName = handle.name;
+          if (!isProjectScenePath(state.sourcePath)) state.sourcePath = handle.name;
+          updateFileLabel();
+          setStatus("已保存 " + handle.name, "status-ok");
+          return;
+        } catch (err) {
+          if (err && err.name === "AbortError") return;
+          throw err;
+        }
       }
+      downloadScene(text);
+      setStatus("已导出 " + label + "。项目内文件请用 python serve.py 启动后再点保存。", "status-ok");
+      return;
     }
-    downloadScene(text);
-    setStatus("已导出 " + label + "。本地写回请用 python serve.py 启动，或用「打开文件」选中后再保存。", "status-ok");
+    throw new Error("没有可写回的文件。请先加载内置文件或打开本地 JSON。");
   }
 
   async function openLocalFile() {
@@ -406,6 +515,7 @@
   }
 
   canvas.addEventListener("pointerdown", (ev) => {
+    if (state.mode !== "edit") return;
     const cell = cellFromEvent(ev);
     if (!cell) return;
     try {
@@ -524,15 +634,8 @@
       saveScene(true).catch((err) => setStatus(err.message, "status-bad"));
     });
   }
-  document.getElementById("previewBtn").addEventListener("click", () => {
-    const check = Core.validate(state.scene);
-    if (!check.ok) {
-      setStatus("还不能预览：" + check.error, "status-bad");
-      return;
-    }
-    sessionStorage.setItem("chronoportals.previewScene", Core.serialize(state.scene));
-    window.open("solver.html?preview=1", "_blank");
-  });
+  if (editModeBtn) editModeBtn.addEventListener("click", () => setMode("edit"));
+  if (solveModeBtn) solveModeBtn.addEventListener("click", () => setMode("solve"));
   selectBtn.addEventListener("click", () => {
     state.tool = "select";
     refreshInspector();
@@ -585,6 +688,7 @@
       return;
     }
     if (ev.target && /input|textarea|select/i.test(ev.target.tagName)) return;
+    if (state.mode !== "edit") return;
     if (ev.key === "r" || ev.key === "R") rotateBtn.click();
     if (ev.key === "Delete" || ev.key === "Backspace") deleteBtn.click();
     if (ev.key === "Escape") {
@@ -624,9 +728,34 @@
         sceneGroup.appendChild(option);
       });
       builtinSelect.appendChild(sceneGroup);
+      updateFileLabel();
     })
     .catch(() => {
       builtinSelect.innerHTML = "<option value=''>无法读取清单</option>";
     });
-  loadScene(Core.emptyScene(), "untitled.json", "已打开空白场景。也可以加载内置场景或本地文件。");
+
+  const query = new URLSearchParams(location.search);
+  const startMode = query.get("mode") === "solve" ? "solve" : "edit";
+  const startFile = query.get("file");
+  const opened = startFile && isProjectScenePath(startFile)
+    ? fetch(startFile, { cache: "no-store" })
+        .then((res) => {
+          if (!res.ok) throw new Error("无法加载 " + startFile);
+          return res.json();
+        })
+        .then((scene) => {
+          loadScene(scene, startFile.split("/").pop(), "已加载 " + startFile, { sourcePath: startFile });
+        })
+        .catch((err) => {
+          setStatus(err.message, "status-bad");
+          loadScene(Core.emptyScene(), "untitled.json", "已打开空白场景。也可以加载内置文件或本地文件。");
+        })
+    : Promise.resolve(
+        loadScene(Core.emptyScene(), "untitled.json", "已打开空白场景。也可以加载内置文件或本地文件。")
+      );
+  opened.then(() => setMode(startMode)).then(() => detectPutSupport()).then((ok) => {
+    if (!ok) {
+      setStatus("当前服务不能写回文件。请用 python serve.py 启动，保存才会写进打开的 JSON。", "status-bad");
+    }
+  });
 })();

@@ -260,6 +260,13 @@ if (space.histories[0]) {
   assert(jump && jump.t === jump.to.t, "space portal keeps time");
   assert(jump && (jump.x !== jump.to.x || jump.y !== jump.to.y), "space portal changes position");
   assert(atEnter.length === 1 && atEnter[0].id === "L" && atEnter[0].x === 5 && atEnter[0].y === 7, "at t=4 the placed ball is already at B");
+  const approach = Solver.sampleVisualHistory(history, 3.25).find((ball) => ball.id === "L");
+  assert(approach && Math.abs(approach.y - 4) < 0.05 && approach.x > 4 && approach.x < 5, "before the fade the ball still walks east into A");
+  const fadeIn = Solver.sampleVisualHistory(history, 3.75).find((ball) => ball.id === "L");
+  assert(fadeIn && Math.abs(fadeIn.x - 4.75) < 0.08 && Math.abs(fadeIn.y - 4) < 0.08 && fadeIn.alpha > 0.2 && fadeIn.alpha < 0.8, "0.5t before the jump the ball fades into A's center");
+  assert(!Solver.sampleVisualHistory(history, 4).some((ball) => ball.id === "L"), "at the jump beat the ball is invisible between the two centers");
+  const fadeOut = Solver.sampleVisualHistory(history, 4.25).find((ball) => ball.id === "L");
+  assert(fadeOut && Math.abs(fadeOut.x - 5.25) < 0.08 && Math.abs(fadeOut.y - 7) < 0.08 && fadeOut.alpha > 0.2 && fadeOut.alpha < 0.8, "0.5t after the jump the ball fades out of B's center");
 }
 
 const near = summarize("near", Boards.nearMiss(), false);
@@ -288,6 +295,8 @@ if (cause.histories[1]) {
   assert(chain[0].id === "L" && chain[0].lifeEnd === 10, "cause return history placed ball enters time portal");
   assert(chain[1] && chain[1].lifeStart === -14 && chain[1].end === "linked" && chain[1].successor === "L", "cause return history restores the same ball to its t=0 pose");
   assert(cause.histories[1].groups[0].closed && cause.histories[1].groups[0].size === 2, "cause return history is one closed launch group");
+  assert(cause.histories[1].assumptions.length === 1, "the return history lists the portal-exit assumption");
+  assert(cause.histories[0].assumptions.length === 0, "the straight-shot history needs no extra assumption");
 }
 
 const switched = summarize("switch", Boards.switchGate(), false);
@@ -311,6 +320,12 @@ const retrigger = Solver.buildCircuit(retriggerBoard, [
 ]);
 assert(retrigger.level("P", 5) === 1 && retrigger.level("P", 10) === 1 && retrigger.level("P", 11) === 0, "retrigger refills n ticks instead of stacking");
 
+const gfKill = Solver.realize(Boards.grandfather(), []);
+assert(gfKill.reason !== "oscillation", "grandfather kill should stabilize instead of oscillating");
+assert(
+  (gfKill.world && gfKill.world.finished || []).some((ball) => ball.end === "grandfather"),
+  "a return that would erase its own cause is destroyed"
+);
 const paradox = summarize("paradox", Boards.grandfather(), false);
 assert(paradox.histories.length === 0, "grandfather without jinn should be paradox");
 const rescued = summarize("paradox+jinn", Boards.grandfather(), true);

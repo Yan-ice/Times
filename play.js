@@ -11,6 +11,10 @@
   const deleteBtn = document.getElementById("deleteBtn");
   const resetBtn = document.getElementById("resetBtn");
   const checkBtn = document.getElementById("checkBtn");
+  const reviewActions = document.getElementById("reviewActions");
+  const replayBtn = document.getElementById("replayBtn");
+  const followBtn = document.getElementById("followBtn");
+  const followList = document.getElementById("followList");
   const nextBtn = document.getElementById("nextBtn");
   const playBtn = document.getElementById("playBtn");
   const toStart = document.getElementById("toStart");
@@ -26,13 +30,17 @@
   const judgeStatus = document.getElementById("judgeStatus");
   const goalText = document.getElementById("goalText");
   const levelName = document.getElementById("levelName");
-  const levelBrief = document.getElementById("levelBrief");
   const playEyebrow = document.getElementById("playEyebrow");
   const playTitle = document.getElementById("playTitle");
   const playSub = document.getElementById("playSub");
   const playActions = document.getElementById("playActions");
 
   const PLAY_SPEED = 4;
+  const WARP_RATE_MAX = 32;
+  const WARP_RATE_ACCEL = 32;
+  const WARP_MIN_SECONDS = 1;
+  const WARP_OVERLAY_MAX = 0.50;
+  const WARP_OVERLAY_FADE = 0.3;
   const PROGRESS_KEY = "autoplayp.cleared";
   const state = {
     campaign: { chapters: [], levels: [] },
@@ -47,7 +55,13 @@
     assumptions: [],
     assumeSerial: 1,
     reviewing: false,
+    reviewed: false,
     pendingJudge: null,
+    playMode: "clock",
+    followId: null,
+    followT: 0,
+    followDone: false,
+    warp: null,
     time: 0,
     playing: false,
     lastTs: 0,
@@ -140,11 +154,38 @@
   }
 
   function idleStatus() {
+    if (state.reviewed) {
+      return "可以再次播放、点一个小球跟随，或进入下一关。";
+    }
     return "预览只能拖到整数时刻。点检查会从 t=0 播完再判定；播放中再点一次即可取消。";
+  }
+
+  function livePlayback() {
+    return !!(state.reviewing || (state.reviewed && (state.playing || state.playMode === "follow")));
+  }
+
+  function historyClockEnd(history) {
+    const lines = (history && history.worldlines) || [];
+    let end = 0;
+    let any = false;
+    lines.forEach((line) => {
+      if (line.lifeEnd == null) return;
+      any = true;
+      if (Number(line.lifeEnd) > end) end = Number(line.lifeEnd);
+    });
+    if (!any) return state.level ? Number(state.level.tMax) : 0;
+    const pad = Solver.VISUAL_PAD || 0;
+    end += pad;
+    if (state.level && end > Number(state.level.tMax)) end = Number(state.level.tMax);
+    return end;
   }
 
   function snapTime() {
     if (!state.level) return;
+    if (state.reviewed || state.reviewing) {
+      state.time = Math.max(state.level.tMin, Math.min(state.time, state.level.tMax));
+      return;
+    }
     const t = Math.round(state.time);
     state.time = Math.max(state.level.tMin, Math.min(t, state.level.tMax));
   }
@@ -153,7 +194,7 @@
     if (!state.level || !timeSlider) return;
     timeSlider.min = String(state.level.tMin);
     timeSlider.max = String(state.level.tMax);
-    timeSlider.step = state.reviewing ? "any" : "1";
+    timeSlider.step = state.reviewing || state.reviewed ? "any" : "1";
     timeSlider.disabled = !!state.reviewing;
   }
 
@@ -202,9 +243,7 @@
     state.judge = result;
     judgeStatus.textContent = result ? result.message : "尚未检查。";
     judgeStatus.className = result ? (result.ok ? "status-ok" : "status-bad") : "";
-    playStatus.textContent = result && result.ok
-      ? "这一桌已经闭环。可以再拖时间轴回看。"
-      : idleStatus();
+    playStatus.textContent = idleStatus();
     const nxt = nextLevel();
     if (cleared && result && result.ok) {
       markCleared(state.level.id);
@@ -227,12 +266,475 @@
     draw();
   }
 
+  function stopPlayback() {
+    state.playing = false;
+    state.playMode = "clock";
+    state.warp = null;
+    state.followDone = false;
+    state.lastTs = 0;
+  }
+
+  function hideReviewActions() {
+    state.reviewed = false;
+    stopPlayback();
+    if (reviewActions) reviewActions.hidden = true;
+    if (followList) followList.innerHTML = "";
+    if (replayBtn) {
+      replayBtn.textContent = "再次播放";
+      replayBtn.classList.remove("active");
+    }
+    if (followBtn) {
+      followBtn.textContent = "跟随播放";
+      followBtn.classList.remove("active");
+    }
+  }
+
+  function showReviewActions() {
+    if (!reviewActions) return;
+    reviewActions.hidden = false;
+    renderFollowList();
+    syncReviewButtons();
+  }
+
+  function worldlineById(id) {
+    const history = currentHistory();
+    return (history && history.worldlines || []).find((line) => line.id === id) || null;
+  }
+
+  function followSegment(id) {
+    const line = worldlineById(id);
+    if (!line) return null;
+    return {
+      id: line.id,
+      kind: line.kind,
+      lifeStart: line.lifeStart,
+      lifeEnd: line.lifeEnd,
+      end: line.end,
+      successor: line.successor || null,
+      jump:
+        (line.jumps || []).find((item) => item.kind === "time" || item.kind === "target") ||
+        (line.jumps || [])[0] ||
+        null,
+    };
+  }
+
+  function followableGroups(history) {
+    const groups = (history && history.groups) || [];
+    const launch = groups.filter((group) => group.kind === "launch");
+    if (launch.length) return launch;
+    return groups.filter((group) => group.closed);
+  }
+
+  function groupStartId(history, group) {
+    const ids = (group && group.timelineIds) || [];
+    for (let i = 0; i < ids.length; i++) {
+      const line = (history.worldlines || []).find((item) => item.id === ids[i]);
+      if (line && (line.born === "ball" || line.born === "launch" || line.kind === "ball")) return ids[i];
+    }
+    return ids[0] || null;
+  }
+
+  function groupOfLine(history, lineId) {
+    if (!history || !lineId) return null;
+    const line = (history.worldlines || []).find((item) => item.id === lineId);
+    const groups = followableGroups(history);
+    if (line && line.groupId) {
+      const hit = groups.find((group) => group.id === line.groupId);
+      if (hit) return hit;
+    }
+    return groups.find((group) => (group.timelineIds || []).indexOf(lineId) >= 0) || null;
+  }
+
+  function groupLabel(group, history) {
+    if (!group) return "闭环";
+    if (group.kind === "jinn") return "时间精灵";
+    const start = worldlineById(groupStartId(history, group));
+    const name = (start && (start.originId || start.id)) || group.id;
+    return "发射器 " + name;
+  }
+
+  function firstFollowId() {
+    const history = currentHistory();
+    const groups = followableGroups(history);
+    if (groups.length) return groupStartId(history, groups[0]);
+    const launch = history && history.worldlines && history.worldlines.find((line) => line.born === "ball" || line.kind === "ball");
+    return launch ? launch.id : null;
+  }
+
+  function renderFollowList() {
+    if (!followList) return;
+    followList.innerHTML = "";
+    const history = currentHistory();
+    const groups = followableGroups(history);
+    const hint = document.getElementById("followHint");
+    if (hint) hint.hidden = groups.length < 2;
+    if (groups.length < 2) return;
+    const currentGroup = groupOfLine(history, state.followId);
+    groups.forEach((group) => {
+      const li = document.createElement("li");
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = state.playMode === "follow" && currentGroup && currentGroup.id === group.id ? "following" : "";
+      btn.textContent = groupLabel(group, history);
+      btn.addEventListener("click", () => startFollow(groupStartId(history, group)));
+      li.appendChild(btn);
+      followList.appendChild(li);
+    });
+  }
+
+  function syncReviewButtons() {
+    if (replayBtn) {
+      replayBtn.textContent = state.playing && state.playMode === "clock" && state.reviewed && !state.reviewing
+        ? "暂停播放"
+        : "再次播放";
+      replayBtn.classList.toggle("active", state.playing && state.playMode === "clock" && state.reviewed && !state.reviewing);
+    }
+    if (followBtn) {
+      followBtn.textContent = state.playing && state.playMode === "follow" ? "暂停跟随" : "跟随播放";
+      followBtn.classList.toggle("active", state.playMode === "follow");
+    }
+    renderFollowList();
+  }
+
+  function startReplay() {
+    const history = currentHistory();
+    if (!history || !state.reviewed) return;
+    if (state.playing && state.playMode === "clock") {
+      state.playing = false;
+      syncReviewButtons();
+      draw();
+      return;
+    }
+    state.playMode = "clock";
+    state.warp = null;
+    state.followDone = false;
+    state.time = 0;
+    state.playing = true;
+    state.lastTs = 0;
+    playStatus.textContent = "再次播放这条历史。";
+    syncReviewButtons();
+    draw();
+  }
+
+  function startFollow(id) {
+    const history = currentHistory();
+    if (!history || !state.reviewed) return;
+    const group = groupOfLine(history, id) || followableGroups(history)[0] || null;
+    const startId = (group && groupStartId(history, group)) || id || firstFollowId();
+    const line = worldlineById(startId);
+    if (!line) {
+      playStatus.textContent = "当前历史没有可跟随的闭环。";
+      return;
+    }
+    state.playMode = "follow";
+    state.followId = line.id;
+    state.followDone = false;
+    state.warp = null;
+    state.time = 0;
+    state.followT = 0;
+    state.playing = true;
+    state.lastTs = 0;
+    playStatus.textContent = "正在跟随 " + groupLabel(group, history) + " 的闭环。";
+    syncReviewButtons();
+    draw();
+  }
+
+  function toggleFollow() {
+    if (!state.reviewed) return;
+    if (state.playMode === "follow" && state.playing) {
+      state.playing = false;
+      syncReviewButtons();
+      draw();
+      return;
+    }
+    if (state.playMode === "follow" && !state.playing && !state.followDone) {
+      state.playing = true;
+      state.lastTs = 0;
+      syncReviewButtons();
+      return;
+    }
+    startFollow(state.followId || firstFollowId());
+  }
+
+  function timeJumpOf(seg) {
+    return seg && seg.jump && seg.jump.kind === "time" && seg.jump.to ? seg.jump : null;
+  }
+
+  function buildWarpTiming(deltaT) {
+    const mag = Math.abs(deltaT);
+    const sign = deltaT < 0 ? -1 : deltaT > 0 ? 1 : 0;
+    if (mag < 1e-9) {
+      return {
+        sign: 0,
+        peak: 0,
+        accel: WARP_RATE_ACCEL,
+        tAccel: 0.5,
+        tCruise: 0,
+        tDecel: 0.5,
+        duration: WARP_MIN_SECONDS,
+        deltaT: 0,
+      };
+    }
+    const rateMax = WARP_RATE_MAX;
+    const rateAccel = WARP_RATE_ACCEL;
+    let peak = Math.sqrt(rateAccel * mag);
+    let accel = rateAccel;
+    let tAccel;
+    let tCruise;
+    let tDecel;
+    if (peak <= rateMax) {
+      tAccel = peak / accel;
+      tCruise = 0;
+      tDecel = tAccel;
+    } else {
+      peak = rateMax;
+      tAccel = rateMax / accel;
+      tDecel = tAccel;
+      tCruise = Math.max(0, (mag - peak * tAccel) / peak);
+    }
+    let duration = tAccel + tCruise + tDecel;
+    if (duration < WARP_MIN_SECONDS) {
+      duration = WARP_MIN_SECONDS;
+      tAccel = duration / 2;
+      tDecel = duration / 2;
+      tCruise = 0;
+      peak = mag / tAccel;
+      accel = peak / tAccel;
+    }
+    return { sign, peak, accel, tAccel, tCruise, tDecel, duration, deltaT };
+  }
+
+  function warpTraveled(warp, elapsed) {
+    const e = Math.max(0, Math.min(warp.duration, elapsed));
+    const t1 = warp.tAccel;
+    const t2 = warp.tAccel + warp.tCruise;
+    if (e <= t1) return warp.sign * 0.5 * warp.accel * e * e;
+    const afterAccel = warp.sign * 0.5 * warp.accel * warp.tAccel * warp.tAccel;
+    if (e <= t2) return afterAccel + warp.sign * warp.peak * (e - t1);
+    const afterCruise = afterAccel + warp.sign * warp.peak * warp.tCruise;
+    const u = e - t2;
+    return afterCruise + warp.sign * (warp.peak * u - 0.5 * warp.accel * u * u);
+  }
+
+  function warpBallCrossT(warp, elapsed) {
+    const e = Math.max(0, Math.min(warp.duration, elapsed));
+    const inDist = Math.max(0, warp.enterT - warp.startBallT);
+    const outDist = Math.max(0, warp.endBallT - warp.enterT);
+    if (e <= warp.tAccel) {
+      if (inDist <= 1e-9 || warp.tAccel <= 1e-9) return warp.enterT;
+      const power = (PLAY_SPEED * warp.tAccel) / inDist;
+      const u = e / warp.tAccel;
+      const traveled = power <= 1 ? inDist * u : inDist * (1 - Math.pow(1 - u, power));
+      return warp.startBallT + traveled;
+    }
+    if (e <= warp.tAccel + warp.tCruise) return warp.enterT;
+    if (outDist <= 1e-9 || warp.tDecel <= 1e-9) return warp.endBallT;
+    const power = (PLAY_SPEED * warp.tDecel) / outDist;
+    const u = (e - warp.tAccel - warp.tCruise) / warp.tDecel;
+    const traveled = power <= 1 ? outDist * u : outDist * Math.pow(u, power);
+    return warp.enterT + traveled;
+  }
+
+  function warpRate(warp, elapsed) {
+    if (!warp) return 0;
+    const e = Math.max(0, Math.min(warp.duration, elapsed == null ? warp.elapsed : elapsed));
+    const t1 = warp.tAccel;
+    const t2 = warp.tAccel + warp.tCruise;
+    if (e <= t1) return warp.accel * e;
+    if (e <= t2) return warp.peak;
+    return Math.max(0, warp.peak - warp.accel * (e - t2));
+  }
+
+  function warpOverlayUnit(warp) {
+    if (!warp) return 0;
+    const p = Math.max(0, Math.min(1, warp.progress == null ? 0 : warp.progress));
+    const fade = WARP_OVERLAY_FADE;
+    if (p < fade) {
+      const u = fade <= 1e-9 ? 1 : p / fade;
+      return u * u * (3 - 2 * u);
+    }
+    if (p > 1 - fade) {
+      const u = fade <= 1e-9 ? 0 : (1 - p) / fade;
+      return u * u * (3 - 2 * u);
+    }
+    return 1;
+  }
+
+  function warpOverlayAlpha(warp) {
+    return WARP_OVERLAY_MAX * warpOverlayUnit(warp);
+  }
+
+  function warpCrossBall(history) {
+    const warp = state.warp;
+    if (!history || !warp) return null;
+    const line = history.worldlines.find((item) => item.id === warp.fromId);
+    if (!line) return null;
+    const crossT = warpBallCrossT(warp, warp.elapsed);
+    const pose = Solver.sampleVisualTimeline(line, crossT, history);
+    if (!pose) return null;
+    return {
+      id: warp.fromId,
+      kind: pose.kind,
+      x: pose.x,
+      y: pose.y,
+      alpha: 1,
+      crossing: true,
+    };
+  }
+
+  function beginTimeWarp(seg, next) {
+    const jump = timeJumpOf(seg);
+    const half = 0.5;
+    const startBallT = Math.max(seg.lifeStart, seg.lifeEnd - half);
+    const afterExit = Math.min(half, Math.max(0, next.lifeEnd - jump.to.t));
+    const endBallT = seg.lifeEnd + afterExit;
+    const fromT = state.time;
+    const toT = Math.min(next.lifeEnd, jump.to.t + half);
+    const timing = buildWarpTiming(toT - fromT);
+    state.warp = {
+      fromId: seg.id,
+      toId: next.id,
+      enterT: seg.lifeEnd,
+      exitT: jump.to.t,
+      startBallT,
+      endBallT,
+      fromT,
+      toT,
+      jump,
+      elapsed: 0,
+      progress: 0,
+      sign: timing.sign,
+      peak: timing.peak,
+      accel: timing.accel,
+      tAccel: timing.tAccel,
+      tCruise: timing.tCruise,
+      tDecel: timing.tDecel,
+      duration: timing.duration,
+    };
+  }
+
+  function advanceWarp(realDt) {
+    const warp = state.warp;
+    if (!warp) return 0;
+    const remain = Math.max(0, warp.duration - warp.elapsed);
+    const used = Math.min(Math.max(0, realDt), remain);
+    warp.elapsed += used;
+    warp.progress = warp.duration > 0 ? warp.elapsed / warp.duration : 1;
+    state.time = warp.fromT + warpTraveled(warp, warp.elapsed);
+    state.followT = warpBallCrossT(warp, warp.elapsed);
+    state.followId = warp.elapsed >= warp.tAccel ? warp.toId : warp.fromId;
+    if (warp.elapsed >= warp.duration - 1e-9) {
+      state.time = warp.toT;
+      state.followT = warp.toT;
+      state.followId = warp.toId;
+      state.warp = null;
+    }
+    return Math.max(0, realDt - used);
+  }
+
+  function stepFollow(realDt) {
+    const history = currentHistory();
+    if (!history) {
+      state.playing = false;
+      syncReviewButtons();
+      return;
+    }
+    let seg = followSegment(state.followId) || followSegment(firstFollowId());
+    if (!seg) {
+      state.playing = false;
+      syncReviewButtons();
+      return;
+    }
+    if (state.warp) {
+      const leftover = advanceWarp(realDt);
+      if (leftover > 1e-6 && !state.warp) stepFollow(leftover);
+      return;
+    }
+    const jump = timeJumpOf(seg);
+    const warpStart = jump && seg.successor ? Math.max(seg.lifeStart, seg.lifeEnd - 0.5) : null;
+    if (warpStart != null && state.followT >= warpStart - 1e-9) {
+      const next = followSegment(seg.successor);
+      if (next) {
+        state.followT = warpStart;
+        state.time = warpStart;
+        beginTimeWarp(seg, next);
+        const leftover = advanceWarp(realDt);
+        if (leftover > 1e-6 && !state.warp) stepFollow(leftover);
+        return;
+      }
+    }
+    const nextT = state.followT + realDt * PLAY_SPEED;
+    if (warpStart != null && nextT >= warpStart) {
+      const next = followSegment(seg.successor);
+      if (next) {
+        const usedReal = Math.max(0, (warpStart - state.followT) / PLAY_SPEED);
+        state.followT = warpStart;
+        state.time = warpStart;
+        beginTimeWarp(seg, next);
+        const leftover = advanceWarp(Math.max(0, realDt - usedReal));
+        if (leftover > 1e-6 && !state.warp) stepFollow(leftover);
+        return;
+      }
+    }
+    state.followT = nextT;
+    state.time = state.followT;
+    state.followId = seg.id;
+    const pad = Solver.VISUAL_PAD || 0.5;
+    if (state.followT >= seg.lifeEnd + pad) {
+      if (seg.successor) {
+        const next = followSegment(seg.successor);
+        if (next) {
+          const closing = !!(seg.jump && seg.jump.to && (seg.jump.to.restore || seg.jump.to.launch));
+          const landT = Math.min(next.lifeEnd, next.lifeStart + pad);
+          state.followId = next.id;
+          state.followT = landT;
+          state.time = landT;
+          if (closing) {
+            state.playing = false;
+            state.followDone = true;
+            playStatus.textContent = "跟随已回到发射处。";
+            syncReviewButtons();
+          }
+          return;
+        }
+      }
+      state.playing = false;
+      state.followDone = true;
+      playStatus.textContent = "这条时间线已经走完。可以再选一个小球，或再次播放。";
+      syncReviewButtons();
+    }
+  }
+
+  function ballAtPointer(ev) {
+    const history = currentHistory();
+    if (!history || !state.reviewed || state.reviewing) return null;
+    const rect = canvas.getBoundingClientRect();
+    const x = ((ev.clientX - rect.left) / rect.width) * canvas.width;
+    const y = ((ev.clientY - rect.top) / rect.height) * canvas.height;
+    const m = cellMetrics();
+    let best = null;
+    let bestD = m.size * 0.48;
+    Solver.sampleVisualHistory(history, state.time).forEach((ball) => {
+      const bx = m.ox + (ball.x + 0.5) * m.size;
+      const by = m.oy + (ball.y + 0.5) * m.size;
+      const d = Math.hypot(x - bx, y - by);
+      if (d < bestD) {
+        bestD = d;
+        best = ball;
+      }
+    });
+    return best;
+  }
+
   function cancelReview(message) {
     if (!state.reviewing && !state.pendingJudge) return;
     state.reviewing = false;
     state.pendingJudge = null;
-    state.playing = false;
+    stopPlayback();
     setReviewLock(false);
+    hideReviewActions();
+    if (state.checkTime != null) state.time = state.checkTime;
+    state.checkTime = null;
     snapTime();
     if (message) {
       judgeStatus.textContent = message;
@@ -246,17 +748,29 @@
     const judged = state.pendingJudge;
     state.reviewing = false;
     state.pendingJudge = null;
-    state.playing = false;
+    stopPlayback();
     setReviewLock(false);
-    snapTime();
-    setJudge(judged, !!(judged && judged.ok));
-    if (judged && judged.history) {
+    if (!judged || !judged.ok) {
+      hideReviewActions();
+      setJudge(judged, false);
+      if (state.checkTime != null) state.time = state.checkTime;
+      state.checkTime = null;
+      snapTime();
+      refreshPreview();
+      return;
+    }
+    if (judged.history) {
       state.preview = {
         ok: true,
         history: judged.history,
         reports: judged.reports || [],
       };
     }
+    state.reviewed = !!(judged.history && judged.history.worldlines && judged.history.worldlines.length);
+    state.checkTime = null;
+    setJudge(judged, true);
+    if (state.reviewed) showReviewActions();
+    else hideReviewActions();
     renderAssumptions();
     draw();
   }
@@ -267,14 +781,12 @@
       cancelReview("检查已取消，尚未判定。");
       return;
     }
-    if ((state.level.tray || []).length) {
-      setJudge(Core.judge(state.level, { assumptions: state.assumptions }), false);
-      refreshPreview();
-      return;
-    }
+    hideReviewActions();
     const judged = Core.judge(state.level, { assumptions: state.assumptions });
+    state.checkTime = state.time;
     state.pendingJudge = judged;
     state.reviewing = true;
+    state.playMode = "clock";
     if (judged.history) {
       state.preview = {
         ok: true,
@@ -329,7 +841,7 @@
     const chapterNo = chapterLabel(level.chapterIndex || 0);
     playEyebrow.textContent = chapterNo + " · " + chapterName;
     playTitle.textContent = (level.levelIndex + 1) + ". " + level.name;
-    playSub.textContent = (level.lesson ? "本关学习「" + level.lesson + "」。" : "") + (level.brief || "");
+    playSub.textContent = level.lesson ? "本关学习「" + level.lesson + "」。" : "";
     playActions.innerHTML = "";
     const back = document.createElement("a");
     back.className = "text-link play-back";
@@ -364,13 +876,13 @@
     state.assumeSerial = 1;
     playBtn.textContent = "播放";
     setReviewLock(false);
+    hideReviewActions();
     nextBtn.hidden = true;
     judgeStatus.textContent = "尚未检查。";
     judgeStatus.className = "";
     levelName.textContent = state.level.name;
-    levelBrief.textContent = state.level.brief;
     goalText.textContent = (state.level.removed || []).length
-      ? "把摘下的控件放回后，点检查：从 t=0 播完，所有小球都要时间闭环或落到靶上。"
+      ? "库存里的控件可以选用，不必全部放回。点检查：从 t=0 播完，所有小球都要时间闭环或落到靶上。"
       : "这一关没有要放的控件。点检查会从 t=0 播放，入靶后通关。";
     renderInventory();
     refreshPreview();
@@ -454,6 +966,7 @@
         iconCtx.fillStyle = "rgba(8,12,8,0.45)";
         iconCtx.fillRect(5, 5, 62, 62);
       }
+      drawPieceMarks(iconCtx, item, 4, 4, 64);
       btn.appendChild(icon);
       btn.addEventListener("click", () => {
         state.tool = item.id;
@@ -479,6 +992,34 @@
     return template ? template.name : type;
   }
 
+  function effectiveTimeDt(inst) {
+    const dt = (inst.meta && inst.meta.dt) || 0;
+    return window.Components && window.Components.timeDt ? window.Components.timeDt(inst.facing, dt) : dt;
+  }
+
+  function drawPieceMarks(g, inst, x, y, size) {
+    g.font = "11px sans-serif";
+    if (inst.meta && inst.meta.invert) {
+      g.fillStyle = "#e2b15a";
+      g.fillText("反", x + 6, y + 14);
+    }
+    if (inst.type === "time") {
+      const dt = effectiveTimeDt(inst);
+      g.fillStyle = dt < 0 ? "#6fd3d0" : "#e2b15a";
+      g.fillText((dt > 0 ? "+" : "") + dt, x + 6, y + size - 8);
+    }
+    if (inst.type === "trigger") {
+      g.fillStyle = "#c59bff";
+      g.fillText(String((inst.meta && inst.meta.n) || 1), x + 6, y + size - 8);
+    }
+  }
+
+  function rotateTargetId() {
+    if (!state.level) return null;
+    if (state.tool && Core.trayPiece(state.level, state.tool)) return state.tool;
+    return state.selectedId;
+  }
+
   function draw() {
     if (!state.level) return;
     const m = cellMetrics();
@@ -499,11 +1040,7 @@
       ctx.fillStyle = cellColor(inst.type);
       ctx.fillRect(x + 1, y + 1, m.size - 2, m.size - 2);
       Glyphs.draw(ctx, inst.type, inst.facing, x, y, m.size);
-      if (inst.meta && inst.meta.invert) {
-        ctx.fillStyle = "#e2b15a";
-        ctx.font = "11px sans-serif";
-        ctx.fillText("反", x + 6, y + 14);
-      }
+      drawPieceMarks(ctx, inst, x, y, m.size);
       if (Core.isLocked(state.level, inst.id)) {
         ctx.fillStyle = "#e2b15a";
         ctx.fillRect(x + m.size - 10, y + 4, 6, 6);
@@ -513,6 +1050,20 @@
         ctx.lineWidth = 2;
         ctx.strokeRect(x + 3, y + 3, m.size - 6, m.size - 6);
       }
+    });
+
+    state.level.instances.forEach((inst) => {
+      if (inst.type !== "space" || !inst.meta || !inst.meta.pair) return;
+      const pair = Editor.instanceById(state.level, inst.meta.pair);
+      if (!pair || pair.id < inst.id) return;
+      ctx.strokeStyle = "#8fb4ff";
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(m.ox + (inst.x + 0.5) * m.size, m.oy + (inst.y + 0.5) * m.size);
+      ctx.lineTo(m.ox + (pair.x + 0.5) * m.size, m.oy + (pair.y + 0.5) * m.size);
+      ctx.stroke();
+      ctx.setLineDash([]);
     });
 
     const history = currentHistory();
@@ -545,14 +1096,47 @@
     });
     if (history) {
       Solver.sampleVisualHistory(history, state.time).forEach((ball) => {
+        const cx = m.ox + (ball.x + 0.5) * m.size;
+        const cy = m.oy + (ball.y + 0.5) * m.size;
         ctx.save();
         ctx.globalAlpha = ball.alpha == null ? 1 : ball.alpha;
         ctx.beginPath();
         ctx.fillStyle = ball.kind === "jinn" ? "#c59bff" : "#e2b15a";
-        ctx.arc(m.ox + (ball.x + 0.5) * m.size, m.oy + (ball.y + 0.5) * m.size, m.size * 0.22, 0, Math.PI * 2);
+        ctx.arc(cx, cy, m.size * 0.22, 0, Math.PI * 2);
         ctx.fill();
+        if (state.playMode === "follow" && !state.warp && state.followId === ball.id) {
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(cx, cy, m.size * 0.32, 0, Math.PI * 2);
+          ctx.stroke();
+        }
         ctx.restore();
       });
+    }
+    const veil = warpOverlayAlpha(state.warp);
+    if (veil > 0.001) {
+      ctx.save();
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = "rgba(0,0,0," + veil + ")";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.restore();
+    }
+    const crossBall = warpCrossBall(history);
+    if (crossBall) {
+      const cx = m.ox + (crossBall.x + 0.5) * m.size;
+      const cy = m.oy + (crossBall.y + 0.5) * m.size;
+      ctx.save();
+      ctx.beginPath();
+      ctx.fillStyle = crossBall.kind === "jinn" ? "#c59bff" : "#e2b15a";
+      ctx.arc(cx, cy, m.size * 0.22, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, m.size * 0.32, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
     }
 
     state.assumptions.forEach((item) => {
@@ -582,13 +1166,14 @@
       ctx.restore();
     });
 
-    timeLabel.textContent = state.reviewing ? state.time.toFixed(2) : String(Math.round(state.time));
+    timeLabel.textContent = livePlayback() || state.reviewed ? state.time.toFixed(2) : String(Math.round(state.time));
     configureSlider();
-    timeSlider.value = String(state.reviewing ? state.time : Math.round(state.time));
+    timeSlider.value = String(livePlayback() || state.reviewed ? state.time : Math.round(state.time));
   }
 
   function afterEdit() {
     cancelReview();
+    hideReviewActions();
     state.judge = null;
     judgeStatus.textContent = "尚未检查。";
     judgeStatus.className = "";
@@ -600,6 +1185,13 @@
 
   canvas.addEventListener("pointerdown", (ev) => {
     if (!state.level || state.reviewing) return;
+    if (state.reviewed) {
+      const ball = ballAtPointer(ev);
+      if (ball && ball.id) {
+        startFollow(ball.id);
+        return;
+      }
+    }
     const cell = cellFromEvent(ev);
     if (!cell) return;
     canvas.setPointerCapture(ev.pointerId);
@@ -664,9 +1256,13 @@
   });
   rotateBtn.addEventListener("click", () => {
     if (state.reviewing) return;
-    if (!state.selectedId) return;
+    const id = rotateTargetId();
+    if (!id) {
+      playStatus.textContent = "先选库存里的控件，或点台面上已放回的控件再旋转。";
+      return;
+    }
     try {
-      Core.rotatePiece(state.level, state.selectedId);
+      Core.rotatePiece(state.level, id);
       afterEdit();
     } catch (err) {
       playStatus.textContent = String(err.message || err);
@@ -695,15 +1291,36 @@
   });
   toStart.addEventListener("click", () => {
     if (state.reviewing || !state.level) return;
+    state.playing = false;
+    state.warp = null;
     state.time = 0;
+    state.followT = 0;
+    if (state.playMode === "follow") state.followDone = false;
+    snapTime();
+    syncReviewButtons();
     draw();
   });
   timeSlider.addEventListener("input", () => {
     if (!state.level || state.reviewing) return;
-    state.time = Math.round(Number(timeSlider.value));
+    state.playing = false;
+    state.warp = null;
+    state.time = Number(timeSlider.value);
+    if (!state.reviewed) state.time = Math.round(state.time);
     snapTime();
+    if (state.playMode === "follow") {
+      state.followT = state.time;
+      const line = worldlineById(state.followId);
+      if (line && !Solver.visualAlive(line, state.time)) {
+        const history = currentHistory();
+        const hit = history && history.worldlines.find((item) => Solver.visualAlive(item, state.time));
+        if (hit) state.followId = hit.id;
+      }
+    }
+    syncReviewButtons();
     draw();
   });
+  if (replayBtn) replayBtn.addEventListener("click", startReplay);
+  if (followBtn) followBtn.addEventListener("click", toggleFollow);
 
   function addAssumption(item) {
     const key = assumptionKey(item);
@@ -712,6 +1329,7 @@
     state.assumptions.push(item);
     state.assumptions.sort((a, b) => a.t - b.t || a.y - b.y || a.x - b.x);
     cancelReview();
+    hideReviewActions();
     state.judge = null;
     judgeStatus.textContent = "尚未检查。";
     judgeStatus.className = "";
@@ -723,6 +1341,7 @@
   function removeAssumption(id) {
     state.assumptions = state.assumptions.filter((item) => item.id !== id);
     cancelReview();
+    hideReviewActions();
     state.judge = null;
     judgeStatus.textContent = "尚未检查。";
     judgeStatus.className = "";
@@ -785,11 +1404,23 @@
       if (!state.lastTs) state.lastTs = ts;
       const dt = (ts - state.lastTs) / 1000;
       state.lastTs = ts;
-      state.time += dt * PLAY_SPEED;
       if (state.reviewing) {
-        if (state.time >= state.level.tMax) {
-          state.time = state.level.tMax;
+        state.time += dt * PLAY_SPEED;
+        const stopAt = historyClockEnd(currentHistory());
+        if (state.time >= stopAt) {
+          state.time = stopAt;
           finishCheck();
+        }
+      } else if (state.playMode === "follow") {
+        stepFollow(dt);
+      } else if (state.reviewed) {
+        state.time += dt * PLAY_SPEED;
+        const stopAt = historyClockEnd(currentHistory());
+        if (state.time >= stopAt) {
+          state.time = stopAt;
+          state.playing = false;
+          playStatus.textContent = idleStatus();
+          syncReviewButtons();
         }
       } else {
         state.playing = false;

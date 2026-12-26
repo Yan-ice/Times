@@ -1,6 +1,7 @@
 /* Backup of the search-based (advanced) history solver.
- * The live module is solver.js. This file keeps the outer BFS over
- * portal hypSeeds. Do not load it together with solver.js.
+ * Live workshop search is Solver.solve / Solver.solveAdvanced in solver.js.
+ * Campaign judging uses Solver.solveAssumed. Do not load this file together
+ * with solver.js.
  *
  * Self-consistent history solver.
  *

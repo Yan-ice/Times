@@ -23,6 +23,26 @@
 .text-link { color: var(--gold); text-decoration: none; }
 #editorCanvas { cursor: crosshair; }
 #editorCanvas.dragging { cursor: grabbing; }
+.mode-switch { display: flex; gap: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.mode-switch button { border: 0; border-radius: 0; margin: 0; }
+.mode-switch button.active { background: #314331; border-color: var(--gold); color: #fff; }
+.solve-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 12px; }
+body.mode-edit #solveView { display: none !important; }
+body.mode-solve #editView { display: none !important; }
+body.mode-solve #solveView.layout { display: grid; width: min(1400px, calc(100% - 32px)); margin: 0 auto 32px; }
+.workshop-assume { margin-top: 16px; }
+.assume-list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 12px;
+}
+.assume-list li {
+  font-size: 13px;
+  line-height: 1.4;
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.assume-list .assume-empty { color: var(--muted); border-bottom: none; }
 
 @media (max-width: 1100px) {
   .editor-layout { grid-template-columns: 1fr; }

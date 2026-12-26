@@ -1,18 +1,29 @@
 {
   "id": "2-3-space",
   "name": "空间传送",
-  "brief": "空间门成对出现。小球进入一扇门会立刻出现在另一扇，时间和方向都不变。把靶放到出门之后的路上。",
-  "w": 7,
+  "w": 9,
   "h": 9,
   "tMin": -4,
   "tMax": 16,
   "maxTrips": 6,
   "jinnDefault": false,
-  "removed": ["G"],
+  "removed": ["M"],
   "instances": [
-    { "id": "L", "type": "ball", "x": 2, "y": 4, "facing": "E" },
-    { "id": "A", "type": "space", "x": 3, "y": 4, "meta": { "pair": "B" } },
-    { "id": "B", "type": "space", "x": 3, "y": 7, "meta": { "pair": "A" } },
-    { "id": "G", "type": "target", "x": 6, "y": 7 }
+    { "id": "L", "type": "ball", "x": 1, "y": 4, "facing": "E" },
+    { "id": "A", "type": "space", "x": 4, "y": 1, "facing": "E", "meta": {"pair":"B"} },
+    { "id": "B", "type": "space", "x": 4, "y": 7, "facing": "E", "meta": {"pair":"A"} },
+    { "id": "G", "type": "target", "x": 7, "y": 4, "facing": "E" },
+    { "id": "M", "type": "mirror", "x": 4, "y": 4, "facing": "slash" },
+    { "id": "P", "type": "trigger", "x": 4, "y": 3, "facing": "E", "meta": {"n":4,"targets":["A2","A3","A4","A5","A6","A7","A8","A9","A10"],"initial":0} },
+    { "id": "P2", "type": "trigger", "x": 4, "y": 5, "facing": "E", "meta": {"n":4,"targets":["A3","A2","A4","A5","A6","A7","A8","A9","A10"],"initial":0} },
+    { "id": "A2", "type": "wall", "x": 6, "y": 4, "facing": "E" },
+    { "id": "A3", "type": "wall", "x": 6, "y": 3, "facing": "E" },
+    { "id": "A4", "type": "wall", "x": 6, "y": 2, "facing": "E" },
+    { "id": "A5", "type": "wall", "x": 6, "y": 1, "facing": "E" },
+    { "id": "A6", "type": "wall", "x": 6, "y": 0, "facing": "E" },
+    { "id": "A7", "type": "wall", "x": 6, "y": 5, "facing": "E" },
+    { "id": "A8", "type": "wall", "x": 6, "y": 6, "facing": "E" },
+    { "id": "A9", "type": "wall", "x": 6, "y": 7, "facing": "E" },
+    { "id": "A10", "type": "wall", "x": 6, "y": 8, "facing": "E" }
   ]
 }
